@@ -15,6 +15,12 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  flyway:
+    enabled: false
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
   sql:
     init:
       mode: never
