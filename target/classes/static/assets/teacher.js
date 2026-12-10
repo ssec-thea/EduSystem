@@ -36,7 +36,7 @@ function switchView(view){
   $('#profile-panel').classList.toggle('hidden',view!=='profile');
   $('#view-title').textContent=({classes:'我的教学班',roster:'学生名单与成绩',schedule:'我的课表',exams:'监考安排',profile:'个人档案'})[view];
   if(view==='classes')loadClasses();
-  if(view==='schedule')loadSchedule();
+  if(view==='schedule'){const f=$('#schedule-filters');if(!f.academicYear.value)f.academicYear.value=termMeta.academicYear;if(!f.semester.value)f.semester.value=String(termMeta.term);loadSchedule()}
   if(view==='exams')loadExams();
   if(view==='profile')loadProfile();
 }
@@ -155,16 +155,18 @@ $('#weights-form').onsubmit=async e=>{
 };
 
 async function loadSchedule(week){
-  if(week!=null)scheduleWeek=week;
+  const form=$('#schedule-filters');
+  if(week!=null){scheduleWeek=week;form.week.value=String(week)}
   const q=new URLSearchParams({page:'1',pageSize:'100'});
-  const w=scheduleWeek||termMeta.currentWeek;
-  if(w)q.set('week',String(w));
+  for(const[k,v]of new FormData(form))if(String(v).trim())q.set(k,String(v).trim());
+  if(!q.get('week')){const w=scheduleWeek||termMeta.currentWeek;if(w){q.set('week',String(w));form.week.value=String(w)}}
   try{
     const d=await request(`/teacher/schedule?${q}`);
     if(d.academicYear)termMeta={academicYear:d.academicYear,term:d.term,currentWeek:d.currentWeek};
     if(!scheduleWeek)scheduleWeek=d.currentWeek;
-    renderTimetable(d.timetable||[],scheduleWeek);
-    renderScheduleStatus(scheduleWeek);
+    const shown=Number(q.get('week'))||scheduleWeek;
+    renderTimetable(d.timetable||[],shown);
+    renderScheduleStatus(shown);
   }catch(e){notify(e.message,true)}
 }
 function renderScheduleStatus(week){
@@ -239,6 +241,7 @@ async function loadProfile(){
 
 $('#class-filters').onsubmit=e=>{e.preventDefault();classesPage=1;loadClasses()};
 $('#exam-filters').onsubmit=e=>{e.preventDefault();examPage=1;loadExams()};
+$('#schedule-filters').onsubmit=e=>{e.preventDefault();loadSchedule()};
 $('#class-prev').onclick=()=>{if(classesPage>1){classesPage--;loadClasses()}};
 $('#class-next').onclick=()=>{classesPage++;loadClasses()};
 $('#roster-prev').onclick=()=>{if(rosterPage>1)loadRoster(rosterPage-1)};
