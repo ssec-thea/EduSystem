@@ -24,3 +24,5 @@ app:
   sql:
     init:
       mode: never
+
+  academic-term-start: ${ACADEMIC_TERM_START:2026-09-07}
