@@ -13,3 +13,6 @@ E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\EduSyst
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\student\StudentEnrollmentController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\student\StudentEnrollmentService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\student\StudentReadService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\teacher\TeacherController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\teacher\TeacherGradeService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\teacher\TeacherReadService.java

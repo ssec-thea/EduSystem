@@ -20,3 +20,19 @@
 .gpa-total b{font-size:22px;color:#247853;margin-left:6px}
 .gpa-table{min-width:520px}
 .gpa-table th,.gpa-table td{text-align:left}
+.modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#18342a55;z-index:50}
+.modal-card{width:min(420px,100%);background:#fff;border-radius:12px;padding:24px;box-shadow:0 18px 50px #18342a33}
+.modal-card h3{margin:0 0 4px}
+.modal-card>p{margin:0 0 6px;font-size:12px}
+.modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:16px}
+.modal-actions .primary{width:auto;margin-top:0}
+.roster-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.roster-summary{flex:1;min-width:220px;font-size:13px;color:#3f5a4c;line-height:1.7}
+.roster-summary b{color:#18342a}
+.score-input{width:84px;height:32px;margin:0;padding:0 8px;text-align:right}
+.weight-chip{display:inline-block;margin-right:6px;padding:2px 8px;border-radius:999px;background:#eef5ef;color:#3f6a53;font-size:11px}
+.status-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;background:#eef5ef;color:#3f6a53;white-space:nowrap}
+.status-badge.pending{background:#fdf3e3;color:#a5752a}
+.status-badge.completed{background:#eef0f4;color:#5c6470}
+.status-badge.cancelled{background:#fbeceb;color:#b45043}
+.roster-actions{display:flex;gap:6px;flex-wrap:wrap}
