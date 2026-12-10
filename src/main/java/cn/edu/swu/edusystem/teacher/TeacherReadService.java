@@ -57,7 +57,7 @@ public class TeacherReadService {
   long eid=employeeId(userId);
   String filter=" WHERE ta.employee_id=:eid"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(week==null?"":" AND cs.start_week<=:week AND cs.end_week>=:week");
   String joins=" FROM teaching_assignments ta JOIN teaching_classes tc ON tc.teaching_class_id=ta.teaching_class_id JOIN courses c ON c.course_id=tc.course_id JOIN class_schedules cs ON cs.teaching_class_id=tc.teaching_class_id JOIN classrooms r ON r.classroom_id=cs.classroom_id";
-  String sql="SELECT cs.class_schedule_id,c.course_name,cs.weekday,cs.start_period,cs.end_period,cs.start_week,cs.end_week,CONCAT(cs.start_week,'-',cs.end_week,'周'),CONCAT(r.building,' ',r.classroom_no),c.course_no,tc.teaching_class_no,c.credits,TIME_FORMAT(cs.start_time,'%H:%i'),TIME_FORMAT(cs.end_time,'%H:%i')"
+  String sql="SELECT cs.class_schedule_id,c.course_name,cs.weekday,cs.start_period,cs.end_period,cs.start_week,cs.end_week,CONCAT(cs.start_week,'-',cs.end_week,'周'),CONCAT(r.building,' ',r.classroom_no),c.course_no,tc.teaching_class_no,c.credits,TIME_FORMAT(cs.start_time,'%H:%i'),TIME_FORMAT(cs.end_time,'%H:%i'),c.course_type"
    +joins+filter+" ORDER BY cs.weekday,cs.start_period,tc.teaching_class_no LIMIT :lim OFFSET :off";
   var q=em.createNativeQuery(sql).setParameter("eid",eid).setParameter("lim",size).setParameter("off",(page-1)*size);
   var count=em.createNativeQuery("SELECT COUNT(*)"+joins+filter).setParameter("eid",eid);
@@ -69,7 +69,7 @@ public class TeacherReadService {
    Object[] a=(Object[])o;Map<String,Object> m=new LinkedHashMap<>();
    m.put("classScheduleId",a[0]);m.put("courseName",a[1]);m.put("weekday",a[2]);m.put("startPeriod",a[3]);m.put("endPeriod",a[4]);
    m.put("startWeek",a[5]);m.put("endWeek",a[6]);m.put("weeksText",a[7]);m.put("classroom",a[8]);
-   m.put("courseNo",a[9]);m.put("teachingClassNo",a[10]);m.put("credits",a[11]);m.put("startTime",a[12]);m.put("endTime",a[13]);
+   m.put("courseNo",a[9]);m.put("teachingClassNo",a[10]);m.put("credits",a[11]);m.put("startTime",a[12]);m.put("endTime",a[13]);m.put("courseType",a[14]);
    timetable.add(m);
   }
   Object[] teacher=(Object[])em.createNativeQuery("SELECT e.full_name,e.employee_no FROM employees e WHERE e.employee_id=:id").setParameter("id",eid).getSingleResult();

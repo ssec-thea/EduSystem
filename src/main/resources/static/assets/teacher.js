@@ -5,6 +5,8 @@ let classesPage=1,rosterPage=1,examPage=1,currentView='classes',currentClass=nul
 let scheduleWeek=null,termMeta={academicYear:'2026-2027',term:1,currentWeek:1};
 const PERIOD_TIMES=['08:00-08:45','08:55-09:40','10:00-10:45','10:55-11:40','12:10-12:55','13:05-13:50','14:00-14:45','14:55-15:40','15:50-16:35','16:55-17:40','17:50-18:35','19:20-20:05','20:15-21:00','21:10-21:55'];
 const STATUS_TEXT={pending:'待审核',registration_open:'选课中',in_progress:'进行中',completed:'已结课',cancelled:'已取消'};
+const COURSE_TYPES={theory:['理论课','type-theory'],lab:['实验课','type-lab'],pe:['体育课','type-pe'],politics:['思政课','type-politics'],elective:['选修/实践','type-elective']};
+function courseType(v){const t=COURSE_TYPES[v]||COURSE_TYPES.theory;return{label:t[0],cls:t[1]}}
 
 if(!token)location.replace('/');
 
@@ -34,7 +36,7 @@ function switchView(view){
   $('#schedule-panel').classList.toggle('hidden',view!=='schedule');
   $('#exams-panel').classList.toggle('hidden',view!=='exams');
   $('#profile-panel').classList.toggle('hidden',view!=='profile');
-  $('#view-title').textContent=({classes:'我的教学班',roster:'学生名单与成绩',schedule:'我的课表',exams:'监考安排',profile:'个人档案'})[view];
+  $('#type-legend').classList.toggle('hidden',view!=='schedule');
   if(view==='classes')loadClasses();
   if(view==='schedule'){const f=$('#schedule-filters');if(!f.academicYear.value)f.academicYear.value=termMeta.academicYear;if(!f.semester.value)f.semester.value=String(termMeta.term);loadSchedule()}
   if(view==='exams')loadExams();
@@ -200,8 +202,8 @@ function renderTimetable(items,currentWeek){
     const cell=occupied[i][d];
     if(cell===false)return '';
     if(!cell)return '<td></td>';
-    const c=cell.course;
-    return '<td rowspan="'+cell.rowspan+'" class="schedule-cell"><b>'+esc(c.courseName)+'</b><small>'+esc(c.weeksText)+' · '+esc(c.classroom)+'</small><small>'+esc(c.teachingClassNo)+' · '+esc(c.courseNo)+'</small><small>'+esc(c.startTime)+'-'+esc(c.endTime)+' · '+esc(num(c.credits))+' 学分</small></td>';
+    const c=cell.course,t=courseType(c.courseType);
+    return '<td rowspan="'+cell.rowspan+'" class="schedule-cell '+t.cls+'"><span class="type-badge">'+esc(t.label)+'</span><b>'+esc(c.courseName)+'</b><small>'+esc(c.teachingClassNo)+' · '+esc(c.classroom)+'</small><small>'+esc(c.weeksText)+'</small><small>'+esc(c.startTime)+'-'+esc(c.endTime)+' · '+esc(num(c.credits))+' 学分</small></td>';
   }).join('')+'</tr>').join('');
   $('#schedule-empty').classList.toggle('hidden',items.length>0);
 }
@@ -253,5 +255,4 @@ $('#exam-next').onclick=()=>{examPage++;loadExams()};
 $('#logout').onclick=()=>logout();$('#side-logout').onclick=()=>logout();
 document.querySelectorAll('.side-link[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 
-fetch('/health').then(r=>r.json()).then(r=>{$('#health').innerHTML=`<i></i>${r.data.status==='UP'?'服务已就绪':'服务暂不可用'}`}).catch(()=>{$('#health').innerHTML='<i class="off"></i>服务连接失败'});
-request('/auth/profile').then(p=>{if(p.role!=='teacher'){location.replace('/');return}$('#user').textContent=p.username;$('#app-view').classList.remove('hidden');loadClasses()}).catch(()=>logout(false));
+request('/auth/profile').then(p=>{if(p.role!=='teacher'){location.replace('/');return}$('#user').textContent=p.username;const chip=$('#role-chip');chip.classList.remove('hidden','admin','teacher','student');chip.classList.add('teacher');$('#role-name').textContent='教师';$('#logout').classList.remove('hidden');$('#app-view').classList.remove('hidden');loadClasses()}).catch(()=>logout(false));
