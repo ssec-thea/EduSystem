@@ -1,5 +1,7 @@
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminClassroomController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminCourseController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminExamController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminExamScheduleController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminReferenceController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminScheduleController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminSelectionSettingController.java
@@ -10,6 +12,8 @@ E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\A
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminUserController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ClassroomService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\CourseService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ExamScheduleService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ExamService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\PersonService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ReferenceService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ScheduleService.java
