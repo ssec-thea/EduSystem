@@ -50,11 +50,12 @@ public class TeacherGradeService {
 
  @Transactional public Map<String,Object> saveGrade(Long userId,long enrollmentId,Double usualScore,Double midtermScore,Double finalScore){
   long eid=employeeId(userId);
-  List<?> rows=em.createNativeQuery("SELECT e.teaching_class_id,tc.usual_weight,tc.midterm_weight,tc.final_weight FROM enrollments e JOIN teaching_classes tc ON tc.teaching_class_id=e.teaching_class_id WHERE e.enrollment_id=:id").setParameter("id",enrollmentId).getResultList();
+  List<?> rows=em.createNativeQuery("SELECT e.teaching_class_id,tc.usual_weight,tc.midterm_weight,tc.final_weight,tc.class_status FROM enrollments e JOIN teaching_classes tc ON tc.teaching_class_id=e.teaching_class_id WHERE e.enrollment_id=:id").setParameter("id",enrollmentId).getResultList();
   if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"选课记录不存在");
   Object[] info=(Object[])rows.get(0);
   long classId=((Number)info[0]).longValue();
   requireOwner(eid,classId);
+  if("completed".equals(info[4]))throw new ResponseStatusException(HttpStatus.CONFLICT,"教学班已结课，不能再修改学生成绩");
   if(info[1]==null||info[2]==null||info[3]==null)throw new ResponseStatusException(HttpStatus.CONFLICT,"该教学班尚未配置成绩权重");
   BigDecimal us=score(usualScore,"平时成绩"),ms=score(midtermScore,"期中成绩"),fs=score(finalScore,"期末成绩");
   BigDecimal total=null,point=null;

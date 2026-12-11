@@ -22,7 +22,7 @@ public class SecurityConfig {
             .formLogin(f -> f.disable()).httpBasic(b -> b.disable())
             .exceptionHandling(e -> e.authenticationEntryPoint((q,r,x)->write(r,mapper,401,"UNAUTHENTICATED","请登录后重试"))
                 .accessDeniedHandler((q,r,x)->write(r,mapper,403,"FORBIDDEN","无权访问该资源")))
-            .authorizeHttpRequests(a -> a.requestMatchers("/health","/auth/login","/","/index.html","/teacher.html","/assets/**").permitAll()
+            .authorizeHttpRequests(a -> a.requestMatchers("/health","/auth/login","/","/index.html","/teacher.html","/admin.html","/assets/**").permitAll()
                 .requestMatchers("/auth/**").authenticated().requestMatchers("/student/**").hasRole("STUDENT")
                 .requestMatchers("/teacher/**").hasRole("TEACHER").requestMatchers("/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()).addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class).build();

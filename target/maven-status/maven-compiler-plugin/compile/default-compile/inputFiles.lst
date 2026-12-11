@@ -1,3 +1,17 @@
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminClassroomController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminCourseController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminReferenceController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminSelectionSettingController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminStudentController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminSupport.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminTeacherController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\AdminUserController.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ClassroomService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\CourseService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\PersonService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\ReferenceService.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\SelectionSettingScheduler.java
+E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\admin\SelectionSettingService.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\auth\AuthController.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\auth\AuthSession.java
 E:\Develop\Code\EduSystem\src\backend\src\main\java\cn\edu\swu\edusystem\auth\AuthSessionRepository.java
