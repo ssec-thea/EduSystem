@@ -295,7 +295,7 @@ public class PersonService {
                 + " LEFT JOIN employees e ON e.employee_id=u.employee_id" + where;
         String select = "SELECT u.user_id,u.username,u.role,u.account_status,u.student_id,u.employee_id,"
                 + "COALESCE(s.full_name,e.full_name,u.username),DATE_FORMAT(u.created_at,'%Y-%m-%d %H:%i:%s'),"
-                + "s.student_status"
+                + "s.student_status,e.employment_status"
                 + from + " ORDER BY u.user_id DESC LIMIT :lim OFFSET :off";
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
         var cq = em.createNativeQuery("SELECT COUNT(*)" + from);
@@ -306,7 +306,7 @@ public class PersonService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("userId", a[0]); m.put("username", a[1]); m.put("role", a[2]); m.put("accountStatus", a[3]);
             m.put("studentId", a[4]); m.put("employeeId", a[5]); m.put("displayName", a[6]); m.put("createdAt", a[7]);
-            m.put("studentStatus", a[8]);
+            m.put("studentStatus", a[8]); m.put("employmentStatus", a[9]);
             items.add(m);
         }
         return AdminSupport.paged(items, page, size, ((Number) cq.getSingleResult()).longValue());
@@ -379,6 +379,13 @@ public class PersonService {
                     default -> String.valueOf(student.get(0));
                 };
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "该学生学籍状态为" + label + "，不能启用账号");
+            }
+            List<?> teacher = em.createNativeQuery("SELECT e.employment_status FROM users u"
+                    + " JOIN employees e ON e.employee_id=u.employee_id WHERE u.user_id=?1 AND u.role='teacher'")
+                    .setParameter(1, userId).getResultList();
+            if (!teacher.isEmpty() && !"active".equals(teacher.get(0))) {
+                String label = "resigned".equals(String.valueOf(teacher.get(0))) ? "离职" : String.valueOf(teacher.get(0));
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师在职状态为" + label + "，不能启用账号");
             }
         }
         if ("disabled".equals(status)) {

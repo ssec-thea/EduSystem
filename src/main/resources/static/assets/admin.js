@@ -185,7 +185,7 @@ const MODULES={
       {label:'姓名',html:r=>esc(r.displayName||'—')},
       {label:'角色',html:r=>rChip(r.role)},
       {label:'状态',html:r=>sChip(r.accountStatus)},
-      {label:'关联档案',html:r=>esc(r.studentId?`学生 #${r.studentId}`:r.employeeId?`教师 #${r.employeeId}`:'管理员')+(r.studentId?` ${sChip(r.studentStatus)}`:'')},
+      {label:'关联档案',html:r=>esc(r.studentId?`学生 #${r.studentId}`:r.employeeId?`教师 #${r.employeeId}`:'管理员')+(r.studentId?` ${sChip(r.studentStatus)}`:'')+(r.employeeId?` ${sChip(r.employmentStatus)}`:'')},
       {label:'创建时间',html:r=>esc(r.createdAt)}
     ]},
   settings:{title:'选课设置',api:'/admin/selection-settings',idKey:'selectionSettingId',search:null,
@@ -228,8 +228,10 @@ function renderRows(key,data){
 function actionButtons(key,r){
   if(key==='users'){
     const dis=r.accountStatus==='disabled';
-    const blocked=dis&&r.studentStatus&&r.studentStatus!=='enrolled';
-    const title=blocked?`学籍状态为${STATUS_LABEL[r.studentStatus]||r.studentStatus}，不能启用`:'';
+    const blockedStu=dis&&r.studentStatus&&r.studentStatus!=='enrolled';
+    const blockedTea=dis&&r.employmentStatus&&r.employmentStatus!=='active';
+    const blocked=blockedStu||blockedTea;
+    const title=blockedStu?`学籍状态为${STATUS_LABEL[r.studentStatus]||r.studentStatus}，不能启用`:blockedTea?`在职状态为${STATUS_LABEL[r.employmentStatus]||r.employmentStatus}，不能启用`:'';
     return `<div class="roster-actions"><button class="mini${dis?'':' danger'}" data-toggle="${r.userId}" data-status="${dis?'active':'disabled'}" ${blocked?`disabled title="${esc(title)}"`:`title="${dis?'启用账号':'停用账号'}"`}>${dis?'启用':'停用'}</button><button class="mini" data-pwd="${r.userId}">重置密码</button></div>`;
   }
   const edit=`<button class="mini" data-edit="${r[MODULES[key].idKey]}">编辑</button>`;
