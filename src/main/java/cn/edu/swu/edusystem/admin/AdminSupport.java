@@ -2,6 +2,9 @@ package cn.edu.swu.edusystem.admin;
 
 import jakarta.persistence.EntityManager;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +44,46 @@ final class AdminSupport {
             q.setParameter(i + 1, params[i]);
         }
         return !q.getResultList().isEmpty();
+    }
+
+    static LocalDate parseDate(String value) {
+        if (value == null || value.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "考试日期不能为空");
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "考试日期格式应为 YYYY-MM-DD");
+        }
+    }
+
+    static LocalTime parseTime(String value, String label) {
+        if (value == null || value.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "不能为空");
+        }
+        try {
+            return LocalTime.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "格式应为 HH:mm 或 HH:mm:ss");
+        }
+    }
+
+    static void validateTimeRange(LocalTime start, LocalTime end) {
+        if (!end.isAfter(start)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "结束时间必须晚于开始时间");
+        }
+    }
+
+    static LocalDate toLocalDate(Object value) {
+        if (value instanceof java.sql.Date date) return date.toLocalDate();
+        if (value instanceof LocalDate date) return date;
+        return LocalDate.parse(String.valueOf(value));
+    }
+
+    static LocalTime toLocalTime(Object value) {
+        if (value instanceof java.sql.Time time) return time.toLocalTime();
+        if (value instanceof LocalTime time) return time;
+        return LocalTime.parse(String.valueOf(value));
     }
 
     /** Map a native-SQL exception to a business error: unique -> 409, FK/range/null -> 400. */

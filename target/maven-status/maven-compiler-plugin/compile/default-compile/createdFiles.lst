@@ -3,7 +3,6 @@ cn\edu\swu\edusystem\config\SecurityConfig.class
 cn\edu\swu\edusystem\admin\AdminTeacherController$CreateBody.class
 cn\edu\swu\edusystem\admin\AdminReferenceController.class
 cn\edu\swu\edusystem\admin\AdminCourseController$UpdateBody.class
-cn\edu\swu\edusystem\admin\AdminExamController$Assignment.class
 cn\edu\swu\edusystem\admin\AdminUserController$PasswordBody.class
 cn\edu\swu\edusystem\admin\AdminExamController$UpdateBody.class
 cn\edu\swu\edusystem\admin\ReferenceService.class
@@ -19,8 +18,6 @@ cn\edu\swu\edusystem\EduSystemApplication.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController$UpdateBody.class
 cn\edu\swu\edusystem\common\ApiExceptionHandler.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController$InvigilatorBody.class
-cn\edu\swu\edusystem\admin\ExamService$ScheduleCapacity.class
-cn\edu\swu\edusystem\admin\ExamService$CandidateAssignment.class
 cn\edu\swu\edusystem\admin\SelectionSettingScheduler.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController.class
 cn\edu\swu\edusystem\admin\AdminUserController$CreateBody.class
@@ -41,7 +38,6 @@ cn\edu\swu\edusystem\admin\AdminTeachingClassController$AssignBody.class
 cn\edu\swu\edusystem\admin\CourseService.class
 cn\edu\swu\edusystem\teacher\TeacherGradeService.class
 cn\edu\swu\edusystem\auth\AuthController$LoginRequest.class
-cn\edu\swu\edusystem\admin\AdminExamController$CandidateBody.class
 cn\edu\swu\edusystem\admin\AdminExamController.class
 cn\edu\swu\edusystem\admin\AdminTeachingClassController$UpdateBody.class
 cn\edu\swu\edusystem\admin\AdminStudentController.class

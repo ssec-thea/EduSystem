@@ -51,6 +51,8 @@ function formQuery(form,page,pageSize){
 
 async function loadClasses(){
   const q=formQuery($('#class-filters'),classesPage,20);
+  $('#class-body').innerHTML='<tr><td colspan="9" class="empty">加载中…</td></tr>';
+  $('#class-empty').classList.add('hidden');
   try{
     const d=await request(`/teacher/teaching-classes?${q}`);
     renderClasses(d);
@@ -88,6 +90,8 @@ function openRoster(cls){
 async function loadRoster(page){
   if(!currentClass)return;
   rosterPage=page;
+  $('#roster-body').innerHTML='<tr><td colspan="10" class="empty">加载中…</td></tr>';
+  $('#roster-empty').classList.add('hidden');
   try{
     const d=await request(`/teacher/teaching-classes/${currentClass.teachingClassId}/students?page=${rosterPage}&pageSize=50`);
     currentClass={...currentClass,...d.teachingClass,enrolledCount:d.total};
@@ -162,6 +166,8 @@ async function loadSchedule(week){
   const q=new URLSearchParams({page:'1',pageSize:'100'});
   for(const[k,v]of new FormData(form))if(String(v).trim())q.set(k,String(v).trim());
   if(!q.get('week')){const w=scheduleWeek||termMeta.currentWeek;if(w){q.set('week',String(w));form.week.value=String(w)}}
+  $('#schedule-body').innerHTML='<tr><td colspan="8" class="empty">加载中…</td></tr>';
+  $('#schedule-empty').classList.add('hidden');
   try{
     const d=await request(`/teacher/schedule?${q}`);
     if(d.academicYear)termMeta={academicYear:d.academicYear,term:d.term,currentWeek:d.currentWeek};
@@ -210,6 +216,8 @@ function renderTimetable(items,currentWeek){
 
 async function loadExams(){
   const q=formQuery($('#exam-filters'),examPage,20);
+  $('#exam-body').innerHTML='<tr><td colspan="9" class="empty">加载中…</td></tr>';
+  $('#exam-empty').classList.add('hidden');
   try{
     const d=await request(`/teacher/exams?${q}`);
     const body=$('#exam-body');body.innerHTML='';
@@ -230,6 +238,7 @@ async function loadExams(){
 }
 
 async function loadProfile(){
+  $('#profile-body').innerHTML='<div class="empty">加载中…</div>';
   try{
     const d=await request('/teacher/profile');
     const p=d.profile||{};

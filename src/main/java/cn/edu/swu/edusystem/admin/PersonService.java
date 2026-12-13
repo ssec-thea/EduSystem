@@ -294,7 +294,8 @@ public class PersonService {
         String from = " FROM users u LEFT JOIN students s ON s.student_id=u.student_id"
                 + " LEFT JOIN employees e ON e.employee_id=u.employee_id" + where;
         String select = "SELECT u.user_id,u.username,u.role,u.account_status,u.student_id,u.employee_id,"
-                + "COALESCE(s.full_name,e.full_name,u.username),DATE_FORMAT(u.created_at,'%Y-%m-%d %H:%i:%s')"
+                + "COALESCE(s.full_name,e.full_name,u.username),DATE_FORMAT(u.created_at,'%Y-%m-%d %H:%i:%s'),"
+                + "s.student_status"
                 + from + " ORDER BY u.user_id DESC LIMIT :lim OFFSET :off";
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
         var cq = em.createNativeQuery("SELECT COUNT(*)" + from);
@@ -305,6 +306,7 @@ public class PersonService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("userId", a[0]); m.put("username", a[1]); m.put("role", a[2]); m.put("accountStatus", a[3]);
             m.put("studentId", a[4]); m.put("employeeId", a[5]); m.put("displayName", a[6]); m.put("createdAt", a[7]);
+            m.put("studentStatus", a[8]);
             items.add(m);
         }
         return AdminSupport.paged(items, page, size, ((Number) cq.getSingleResult()).longValue());
@@ -364,6 +366,20 @@ public class PersonService {
         }
         if (userId == currentUserId && "disabled".equals(status)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "不能停用当前登录的管理员账号");
+        }
+        if ("active".equals(status)) {
+            List<?> student = em.createNativeQuery("SELECT s.student_status FROM users u"
+                    + " JOIN students s ON s.student_id=u.student_id WHERE u.user_id=?1 AND u.role='student'")
+                    .setParameter(1, userId).getResultList();
+            if (!student.isEmpty() && !"enrolled".equals(student.get(0))) {
+                String label = switch (String.valueOf(student.get(0))) {
+                    case "suspended" -> "休学";
+                    case "graduated" -> "已毕业";
+                    case "withdrawn" -> "退学";
+                    default -> String.valueOf(student.get(0));
+                };
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该学生学籍状态为" + label + "，不能启用账号");
+            }
         }
         if ("disabled".equals(status)) {
             List<?> teacher = em.createNativeQuery("SELECT employee_id FROM users WHERE user_id=?1 AND role='teacher' AND employee_id IS NOT NULL")

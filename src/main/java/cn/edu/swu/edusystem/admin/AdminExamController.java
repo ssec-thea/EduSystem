@@ -9,8 +9,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import java.util.ArrayList;
-import java.util.List;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,38 +23,38 @@ public class AdminExamController {
     }
 
     public record CreateBody(
-            @NotNull @Positive Long teachingClassId,
-            @NotBlank @Size(max = 100) String name,
-            @NotBlank @Size(max = 30) String examType) {}
+            @NotNull @Positive Long courseId,
+            @NotBlank @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
+            @NotNull @Min(1) @Max(3) Integer semester,
+            @NotBlank @Size(max = 30) String examType,
+            @NotBlank String examDate,
+            @NotBlank String startTime,
+            @NotBlank String endTime) {}
 
     public record UpdateBody(
-            @Positive Long teachingClassId,
             @Size(max = 100) String name,
-            @Size(max = 30) String examType) {}
-
-    public record Assignment(
-            @NotNull @Positive Long enrollmentId,
-            @NotNull @Positive Long examScheduleId,
-            @Size(max = 20) String seatNo) {}
-
-    public record CandidateBody(@NotNull @Size(min = 1) @Valid List<Assignment> assignments) {}
+            String examDate,
+            String startTime,
+            String endTime) {}
 
     @GetMapping
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
                                @RequestParam(required = false) @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
-                               @RequestParam(required = false) @Min(1) @Max(2) Integer semester) {
-        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester));
+                               @RequestParam(required = false) @Min(1) @Max(3) Integer semester,
+                               @RequestParam(required = false) @Positive Long courseId) {
+        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester, courseId));
     }
 
     @PostMapping
     public ApiResponse<?> create(@Valid @RequestBody CreateBody body) {
-        return ApiResponse.ok(svc.create(body.teachingClassId(), body.name(), body.examType()));
+        return ApiResponse.ok(svc.createSession(body.courseId(), body.academicYear(), body.semester(),
+                body.examType(), body.examDate(), body.startTime(), body.endTime()));
     }
 
     @PutMapping("/{examId}")
     public ApiResponse<?> update(@PathVariable @Positive Long examId, @Valid @RequestBody UpdateBody body) {
-        return ApiResponse.ok(svc.update(examId, body.teachingClassId(), body.name(), body.examType()));
+        return ApiResponse.ok(svc.update(examId, body.name(), body.examDate(), body.startTime(), body.endTime()));
     }
 
     @DeleteMapping("/{examId}")
@@ -69,7 +67,7 @@ public class AdminExamController {
                                      @RequestParam(defaultValue = "1") @Min(1) int page,
                                      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
                                      @RequestParam(required = false) @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
-                                     @RequestParam(required = false) @Min(1) @Max(2) Integer semester) {
+                                     @RequestParam(required = false) @Min(1) @Max(3) Integer semester) {
         return ApiResponse.ok(svc.candidates(examId, page, pageSize, academicYear, semester));
     }
 
@@ -78,13 +76,15 @@ public class AdminExamController {
         return ApiResponse.ok(svc.enrollments(examId));
     }
 
+    /** 一键分配全部未分配考生，座位号由服务端随机生成。 */
     @PostMapping("/{examId}/candidates")
-    public ApiResponse<?> assignCandidates(@PathVariable @Positive Long examId,
-                                           @Valid @RequestBody CandidateBody body) {
-        List<ExamService.CandidateAssignment> items = new ArrayList<>();
-        for (Assignment a : body.assignments()) {
-            items.add(new ExamService.CandidateAssignment(a.enrollmentId(), a.examScheduleId(), a.seatNo()));
-        }
-        return ApiResponse.ok(svc.assignCandidates(examId, items));
+    public ApiResponse<?> assignCandidates(@PathVariable @Positive Long examId) {
+        return ApiResponse.ok(svc.assignAllCandidates(examId));
+    }
+
+    @DeleteMapping("/{examId}/candidates/{enrollmentId}")
+    public ApiResponse<?> removeCandidate(@PathVariable @Positive Long examId,
+                                          @PathVariable @Positive Long enrollmentId) {
+        return ApiResponse.ok(svc.removeCandidate(examId, enrollmentId));
     }
 }

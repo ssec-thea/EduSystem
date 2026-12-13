@@ -87,7 +87,11 @@ body.workspace-page .side-menu{
  background:transparent;border:0;border-right:1px solid var(--line);border-radius:0;
  display:flex;flex-direction:column;gap:2px;
 }
-body.workspace-page .side-title{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted);padding:4px 14px 10px}
+body.workspace-page .side-title{
+ display:block;font-size:11px;font-weight:700;letter-spacing:.14em;color:#5b6472;
+ padding:6px 10px;margin:12px 8px 6px;background:#f0f2f6;border-radius:6px;
+}
+body.workspace-page .side-title:first-of-type{margin-top:0}
 body.workspace-page .side-link{
  border:0;border-radius:0 18px 18px 0;background:transparent;color:var(--ink-2);
  padding:10px 14px;text-align:left;width:calc(100% + 22px);margin-right:-22px;

@@ -1,7 +1,7 @@
 /* 管理员教学与基础资料控制台 */
 const $=s=>document.querySelector(s);const tokenKey='edusystem.token';let token=sessionStorage.getItem(tokenKey);
-const refs={majors:[],departments:[],courses:[],teachers:[],classrooms:[],teachingClasses:[],exams:[]};
-const pages={courses:1,classrooms:1,teachingClasses:1,schedules:1,exams:1,examSchedules:1,teachers:1,students:1,users:1,settings:1};
+const refs={majors:[],departments:[],courses:[],teachers:[],classrooms:[],teachingClasses:[]};
+const pages={courses:1,classrooms:1,teachingClasses:1,schedules:1,exams:1,teachers:1,students:1,users:1,settings:1};
 let current='courses',formCtx=null;
 
 async function request(path,options={}){
@@ -119,30 +119,19 @@ const MODULES={
     ]},
   exams:{title:'考试管理',api:'/admin/exams',idKey:'examId',
     columns:[
-      {label:'考试',html:r=>`<b>${esc(r.name)}</b><small>${esc(r.examNo)}</small>`},
+      {label:'考试',html:r=>`<b>${esc(r.name)}</b><small>${esc(r.courseNo)} · ${esc(r.examNo)}</small>`},
       {label:'类型',html:r=>eChip(r.examType)},
-      {label:'教学班 / 课程',html:r=>`${esc(r.teachingClassNo)}<small>${esc(r.courseName)}（${esc(r.courseNo)}）</small>`},
-      {label:'学年学期',html:r=>`${esc(r.academicYear)}<small>第 ${esc(r.semester)} 学期</small>`},
-      {label:'考试安排',html:r=>`${esc(r.scheduleCount)} 场`},
-      {label:'考生',html:r=>`${esc(r.candidateCount)} 人`},
-      {label:'创建时间',html:r=>esc(r.createdAt)}
+      {label:'教学班 / 人数',html:r=>`${esc(r.teachingClassNo)}<small>${esc(r.academicYear)} 第 ${esc(r.semester)} 学期 · 已选 ${esc(r.enrolledCount)} 人</small>`},
+      {label:'场次时间',html:r=>r.examDate?`${esc(r.examDate)}<small>${esc(r.startTime)}-${esc(r.endTime)}</small>`:'<span class="muted">未设置</span>'},
+      {label:'考场',html:r=>r.roomLabel?`${esc(r.roomLabel)}<small>容量 ${esc(r.roomCapacity)}</small>`:'<span class="muted">未安排</span>'},
+      {label:'监考 / 考生',html:r=>`监考 ${esc(r.invigilatorCount)} 人<small>考生 ${esc(r.candidateCount)} / ${esc(r.enrolledCount)} 人</small>`}
     ],
     fields:[
-      {name:'teachingClassId',label:'教学班',type:'select',optionsRef:'teachingClasses',required:true},
-      {name:'name',label:'考试名称',type:'text',required:true,maxlength:'100'},
-      {name:'examType',label:'考试类型',type:'select',options:EXAM_TYPE_OPTS,required:true}
-    ]},
-  examSchedules:{title:'考试安排',api:'/admin/exam-schedules',idKey:'examScheduleId',
-    columns:[
-      {label:'考试',html:r=>`<b>${esc(r.examName)}</b><small>${esc(r.examNo)} · ${esc(EXAM_TYPE_LABEL[r.examType]||r.examType)}</small>`},
-      {label:'教学班 / 课程',html:r=>`${esc(r.teachingClassNo)}<small>${esc(r.courseName)}</small>`},
-      {label:'考试时间',html:r=>`${esc(r.examDate)}<small>${esc(r.startTime)}-${esc(r.endTime)}</small>`},
-      {label:'考场',html:r=>`${esc(r.building)} ${esc(r.classroomNo)}<small>容量 ${esc(r.roomCapacity)}</small>`},
-      {label:'监考 / 考生',html:r=>`监考 ${esc(r.invigilatorCount)} 人<small>考生 ${esc(r.candidateCount)} 人</small>`}
-    ],
-    fields:[
-      {name:'examId',label:'考试',type:'select',optionsRef:'exams',required:true},
-      {name:'classroomId',label:'考场',type:'select',optionsRef:'classrooms',required:true},
+      {name:'courseId',label:'课程',type:'select',optionsRef:'courses',required:true,show:'create'},
+      {name:'academicYear',label:'学年',type:'text',required:true,show:'create',placeholder:'如 2026-2027'},
+      {name:'semester',label:'学期',type:'select',options:SEM_OPTS,required:true,show:'create'},
+      {name:'examType',label:'考试类型',type:'select',options:EXAM_TYPE_OPTS,required:true,show:'create'},
+      {name:'name',label:'考试名称',type:'text',required:true,maxlength:'100',show:'edit'},
       {name:'examDate',label:'考试日期',type:'date',required:true},
       {name:'startTime',label:'开始时间',type:'time',required:true,def:'09:00'},
       {name:'endTime',label:'结束时间',type:'time',required:true,def:'11:00'}
@@ -196,7 +185,7 @@ const MODULES={
       {label:'姓名',html:r=>esc(r.displayName||'—')},
       {label:'角色',html:r=>rChip(r.role)},
       {label:'状态',html:r=>sChip(r.accountStatus)},
-      {label:'关联档案',html:r=>esc(r.studentId?`学生 #${r.studentId}`:r.employeeId?`教师 #${r.employeeId}`:'管理员')},
+      {label:'关联档案',html:r=>esc(r.studentId?`学生 #${r.studentId}`:r.employeeId?`教师 #${r.employeeId}`:'管理员')+(r.studentId?` ${sChip(r.studentStatus)}`:'')},
       {label:'创建时间',html:r=>esc(r.createdAt)}
     ]},
   settings:{title:'选课设置',api:'/admin/selection-settings',idKey:'selectionSettingId',search:null,
@@ -239,7 +228,9 @@ function renderRows(key,data){
 function actionButtons(key,r){
   if(key==='users'){
     const dis=r.accountStatus==='disabled';
-    return `<div class="roster-actions"><button class="mini ${dis?'':'danger'}" data-toggle="${r.userId}" data-status="${dis?'active':'disabled'}">${dis?'启用':'停用'}</button><button class="mini" data-pwd="${r.userId}">重置密码</button></div>`;
+    const blocked=dis&&r.studentStatus&&r.studentStatus!=='enrolled';
+    const title=blocked?`学籍状态为${STATUS_LABEL[r.studentStatus]||r.studentStatus}，不能启用`:'';
+    return `<div class="roster-actions"><button class="mini${dis?'':' danger'}" data-toggle="${r.userId}" data-status="${dis?'active':'disabled'}" ${blocked?`disabled title="${esc(title)}"`:`title="${dis?'启用账号':'停用账号'}"`}>${dis?'启用':'停用'}</button><button class="mini" data-pwd="${r.userId}">重置密码</button></div>`;
   }
   const edit=`<button class="mini" data-edit="${r[MODULES[key].idKey]}">编辑</button>`;
   if(key==='teachingClasses'){
@@ -248,8 +239,7 @@ function actionButtons(key,r){
     return `<div class="roster-actions">${edit}${assign}${del}</div>`;
   }
   if(key==='schedules')return `<div class="roster-actions">${edit}<button class="mini danger" data-del="${r.classScheduleId}">删除</button></div>`;
-  if(key==='exams')return `<div class="roster-actions">${edit}<button class="mini" data-candidates="${r.examId}">考生</button><button class="mini danger" data-del="${r.examId}">删除</button></div>`;
-  if(key==='examSchedules')return `<div class="roster-actions">${edit}<button class="mini" data-invigilators="${r.examScheduleId}">监考</button><button class="mini" data-candidates="${r.examId}">考生</button><button class="mini danger" data-del="${r.examScheduleId}">删除</button></div>`;
+  if(key==='exams')return `<div class="roster-actions">${edit}<button class="mini" data-arrange="${r.examId}">安排</button><button class="mini danger" data-del="${r.examId}">删除</button></div>`;
   return `<div class="roster-actions">${edit}</div>`;
 }
 function bindRowActions(key){
@@ -259,8 +249,7 @@ function bindRowActions(key){
   body.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>toggleUser(b.dataset.toggle,b.dataset.status));
   body.querySelectorAll('[data-pwd]').forEach(b=>b.onclick=()=>openPwdForm(b.dataset.pwd));
   body.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>openAssignments(rowByKey(key,b.dataset.assign)));
-  body.querySelectorAll('[data-invigilators]').forEach(b=>b.onclick=()=>openInvigilators(rowByKey(key,b.dataset.invigilators)));
-  body.querySelectorAll('[data-candidates]').forEach(b=>b.onclick=()=>openCandidates(rowByKey(key,b.dataset.candidates)));
+  body.querySelectorAll('[data-arrange]').forEach(b=>b.onclick=()=>openArrange(b.dataset.arrange));
 }
 function rowByKey(key,id){const body=$(`#${key}-body`);/* store rows on data attr is overkill; re-fetch is not needed because edit form only needs current values which render already used. */
   // We keep a cache of the last loaded rows per module.
@@ -271,7 +260,15 @@ async function loadModule(key,page){
   const cfg=MODULES[key];
   const q=new URLSearchParams({page:String(pages[key]),pageSize:'20'});
   document.querySelectorAll(`[data-filter="${key}"] [name]`).forEach(f=>{if(String(f.value).trim())q.set(f.name,String(f.value).trim())});
-  try{const d=await request(`${cfg.api}?${q}`);cfg._rows=d.items||[];renderRows(key,d)}catch(e){notify(e.message,true)}
+  const body=$(`#${key}-body`);
+  if(body)body.innerHTML='<tr><td colspan="99" class="empty">加载中…</td></tr>';
+  $(`#${key}-empty`)?.classList.add('hidden');
+  try{const d=await request(`${cfg.api}?${q}`);cfg._rows=d.items||[];renderRows(key,d)}catch(e){
+    if(body)body.innerHTML='';
+    $(`#${key}-empty`).textContent='数据加载失败';
+    $(`#${key}-empty`).classList.remove('hidden');
+    notify(e.message,true);
+  }
 }
 
 /* ---------- modal form ---------- */
@@ -282,13 +279,12 @@ function resolveOptions(field){
   if(field.optionsRef==='courses')return refs.courses.map(c=>({v:c.courseId,label:`${c.name}（${c.courseNo}）${c.courseStatus==='active'?'':' · 已停用'}`}));
   if(field.optionsRef==='classrooms')return refs.classrooms.map(r=>({v:r.classroomId,label:`${r.building} ${r.classroomNo} · 容量 ${r.capacity}${r.classroomStatus==='available'?'':' · 已停用'}`}));
   if(field.optionsRef==='teachingClasses')return refs.teachingClasses.filter(c=>['pending','registration_open','in_progress'].includes(c.classStatus)).map(c=>({v:c.teachingClassId,label:`${c.teachingClassNo} · ${c.courseName} · ${c.academicYear} 第${c.semester}学期 · ${c.capacity}人`}));
-  if(field.optionsRef==='exams')return refs.exams.map(e=>({v:e.examId,label:`${e.name} · ${e.teachingClassNo} · ${e.examNo}`}));
   return [];
 }
 async function openForm(key,mode,row){
   const cfg=MODULES[key];if(!cfg.fields)return;
   formCtx={key,mode,id:row?row[cfg.idKey]:null,row};
-  $('#form-submit').textContent='保存';$('#form-submit').disabled=false;
+  $('#form-submit').textContent='保存';$('#form-submit').disabled=false;$('#form-submit').style.display='';
   $('#form-title').textContent=(mode==='edit'?'编辑':'新建')+cfg.title;
   $('#form-message').textContent='';
   const fields=cfg.fields.filter(f=>!f.show||f.show===mode);
@@ -320,6 +316,31 @@ async function openForm(key,mode,row){
     };
     fields.querySelector('[name="startPeriod"]').onchange=syncTimes;
     fields.querySelector('[name="endPeriod"]').onchange=syncTimes;
+  }
+  if(key==='exams'&&mode==='create'){
+    const box=document.createElement('div');
+    box.id='exam-class-preview';
+    box.style.cssText='grid-column:1/-1;margin-top:6px;padding:10px 12px;border:1px dashed #c8d2e0;border-radius:8px;font-size:13px;line-height:1.7;color:#374151';
+    $('#form-fields').appendChild(box);
+    const update=()=>{
+      const pick=n=>$(`#form-fields [name="${n}"]`)?.value.trim()||'';
+      const courseId=pick('courseId'),year=pick('academicYear'),sem=pick('semester');
+      if(!courseId||!year||!sem){
+        box.innerHTML='选择课程、学年与学期后，将自动为该课程该学期的<b>全部教学班</b>创建考试（同一时间）。';
+        return;
+      }
+      const classes=refs.teachingClasses.filter(c=>String(c.courseId)===String(courseId)&&c.academicYear===year&&String(c.semester)===String(sem)&&c.classStatus!=='cancelled');
+      if(!classes.length){box.innerHTML='<b style="color:#b45043">该课程该学期没有可安排考试的教学班，无法创建。</b>';return}
+      const empty=classes.filter(c=>Number(c.enrolledCount)===0).length;
+      box.innerHTML=`<b>将自动纳入 ${classes.length} 个教学班（同一考试时间）：</b>`+
+        classes.map(c=>`<div>${esc(c.teachingClassNo)} · 已选 ${esc(c.enrolledCount)} / ${esc(c.capacity)} 人${Number(c.enrolledCount)===0?' <b style="color:#b45043">无学生</b>':''}</div>`).join('')+
+        (empty?`<div style="color:#b45043;margin-top:4px">存在 ${empty} 个无学生教学班，提交将被拒绝。</div>`:'');
+    };
+    ['courseId','academicYear','semester'].forEach(n=>{
+      const el=$(`#form-fields [name="${n}"]`);
+      if(el){el.addEventListener('change',update);el.addEventListener('input',update)}
+    });
+    update();
   }
   $('#form-modal').classList.remove('hidden');
   setTimeout(()=>$('#form-fields input:not([disabled]), #form-fields select')?.[0]?.focus(),50);
@@ -374,52 +395,118 @@ async function unassignTeacher(row,employeeId){
     notify('任课关系已移除');loadModule('teachingClasses',pages.teachingClasses);await openAssignments(row);
   }catch(e){notify(e.message,true)}
 }
-async function openInvigilators(row){
+/* ---------- exam arrangement modal ---------- */
+async function openArrange(examId){
+  const row=(MODULES.exams._rows||[]).find(r=>String(r.examId)===String(examId));
   if(!row)return;
-  try{
+  formCtx={key:'exams',mode:'arrange',id:row.examId,row};
+  $('#form-title').textContent=`考试安排 · ${row.name}`;
+  $('#form-message').textContent='';
+  $('#form-submit').style.display='none';
+  $('#form-fields').innerHTML='<div style="grid-column:1/-1" class="empty">加载中…</div>';
+  $('#form-modal').classList.remove('hidden');
+  try{await renderArrange(examId)}catch(e){notify(e.message,true)}
+}
+function examRow(examId){return (MODULES.exams._rows||[]).find(r=>String(r.examId)===String(examId))}
+async function reloadArrange(examId){
+  await loadModule('exams',pages.exams);
+  const row=examRow(examId);
+  if(!row){closeForm();return}
+  if(formCtx)formCtx.row=row;
+  $('#form-title').textContent=`考试安排 · ${row.name}`;
+  await renderArrange(examId);
+}
+async function renderArrange(examId){
+  const row=examRow(examId);
+  if(!row)return;
+  const [enrolls,cands]=await Promise.all([
+    request(`/admin/exams/${examId}/enrollments`),
+    request(`/admin/exams/${examId}/candidates?page=1&pageSize=100`)
+  ]);
+  let invig=[];
+  if(row.examScheduleId){
     const d=await request(`/admin/exam-schedules/${row.examScheduleId}/invigilators?page=1&pageSize=100`);
-    const assigned=d.items||[],assignedIds=new Set(assigned.map(x=>String(x.employeeId)));
-    const candidates=refs.teachers.filter(t=>t.employmentStatus==='active'&&!assignedIds.has(String(t.employeeId)));
-    formCtx={key:'examSchedules',mode:'invigilators',id:row.examScheduleId,row};
-    $('#form-title').textContent=`监考教师 · ${row.examName}`;
-    $('#form-message').textContent='';
-    $('#form-submit').textContent='分配监考';$('#form-submit').disabled=candidates.length===0;
-    const current=assigned.length?assigned.map(t=>`<div class="assignment-row"><div><b>${esc(t.name)}</b><small>${esc(t.employeeNo)} · ${esc(t.departmentName)}</small></div><button type="button" class="mini danger" data-uninvigilate="${t.employeeId}">移除</button></div>`).join(''):'<div class="empty">暂未分配监考教师</div>';
-    const options=candidates.length?candidates.map(t=>`<option value="${t.employeeId}">${esc(t.name)}（${esc(t.employeeNo)}） · ${esc(t.departmentName)}</option>`).join(''):'<option value="">暂无可分配教师</option>';
-    $('#form-fields').innerHTML=`<div id="assignment-list">${current}</div><label data-wide>添加监考教师<select name="employeeId" ${candidates.length?'':'disabled'}>${options}</select></label>`;
-    document.querySelectorAll('#form-fields [data-uninvigilate]').forEach(b=>b.onclick=()=>removeInvigilator(row,b.dataset.uninvigilate));
-    $('#form-modal').classList.remove('hidden');
-  }catch(e){notify(e.message,true)}
-}
-async function removeInvigilator(row,employeeId){
-  if(!confirm('确认取消该教师的监考安排？'))return;
-  try{
-    await request(`/admin/exam-schedules/${row.examScheduleId}/invigilators/${employeeId}`,{method:'DELETE'});
-    notify('监考安排已取消');loadModule('examSchedules',pages.examSchedules);await openInvigilators(row);
-  }catch(e){notify(e.message,true)}
-}
-async function openCandidates(row){
-  if(!row||!row.examId)return;
-  const examId=row.examId,title=row.name||row.examName||'考试';
-  try{
-    const [cands,enrolls,schedules]=await Promise.all([
-      request(`/admin/exams/${examId}/candidates?page=1&pageSize=100`),
-      request(`/admin/exams/${examId}/enrollments`),
-      request('/admin/exam-schedules?page=1&pageSize=100')
-    ]);
-    const assigned=cands.items||[];
-    const mine=(schedules.items||[]).filter(s=>String(s.examId)===String(examId));
-    const available=(enrolls||[]).filter(e=>!e.assigned);
-    formCtx={key:'exams',mode:'candidates',id:examId,row};
-    $('#form-title').textContent=`考生座位 · ${title}`;
-    $('#form-message').textContent='';
-    $('#form-submit').textContent='分配考生';$('#form-submit').disabled=available.length===0||mine.length===0;
-    const current=assigned.length?assigned.map(c=>`<div class="assignment-row"><div><b>${esc(c.studentName)}</b><small>${esc(c.studentNo)} · 座位 ${esc(c.seatNo||'—')} · ${esc(c.examDate)} ${esc(c.startTime)}-${esc(c.endTime)} · ${esc(c.building)} ${esc(c.classroomNo)}</small></div></div>`).join(''):'<div class="empty">暂未分配考生</div>';
-    const enrollOpts=available.length?available.map(e=>`<option value="${e.enrollmentId}">${esc(e.studentName)}（${esc(e.studentNo)}） · ${esc(e.className)}</option>`).join(''):'<option value="">全部考生均已分配</option>';
-    const schedOpts=mine.length?mine.map(s=>`<option value="${s.examScheduleId}">${esc(s.examDate)} ${esc(s.startTime)}-${esc(s.endTime)} · ${esc(s.building)} ${esc(s.classroomNo)}</option>`).join(''):'<option value="">请先新增该考试的考试安排</option>';
-    $('#form-fields').innerHTML=`<div id="assignment-list">${current}</div><label data-wide>考生<select name="enrollmentId" ${available.length?'':'disabled'}>${enrollOpts}</select></label><label>考试安排<select name="examScheduleId" ${mine.length?'':'disabled'}>${schedOpts}</select></label><label>座位号<input name="seatNo" type="text" maxlength="20" placeholder="如 A01（可留空）"></label>`;
-    $('#form-modal').classList.remove('hidden');
-  }catch(e){notify(e.message,true)}
+    invig=d.items||[];
+  }
+  let extraSchedules=[];
+  if(Number(row.scheduleCount)>1){
+    const sl=await request(`/admin/exam-schedules?page=1&pageSize=100&courseId=${row.courseId}`);
+    extraSchedules=(sl.items||[]).filter(s=>String(s.examId)===String(examId))
+      .sort((a,b)=>a.examScheduleId-b.examScheduleId).slice(1);
+  }
+  const timeText=row.examDate?`${row.examDate} ${row.startTime}-${row.endTime}`:'尚未设置场次时间';
+  const roomOptions='<option value="">— 请选择考场 —</option>'+refs.classrooms.map(r=>`<option value="${r.classroomId}" ${String(r.classroomId)===String(row.classroomId)?'selected':''}>${esc(`${r.building} ${r.classroomNo} · 容量 ${r.capacity}${r.classroomStatus==='available'?'':' · 已停用'}`)}</option>`).join('');
+  const assignedIds=new Set(invig.map(i=>String(i.employeeId)));
+  const teacherOpts=refs.teachers.filter(t=>t.employmentStatus==='active'&&!assignedIds.has(String(t.employeeId)))
+    .map(t=>`<option value="${t.employeeId}">${esc(`${t.name}（${t.employeeNo}） · ${t.departmentName}`)}</option>`).join('');
+  const invigRows=invig.length?invig.map(t=>`<div class="assignment-row"><div><b>${esc(t.name)}</b><small>${esc(t.employeeNo)} · ${esc(t.departmentName)}</small></div><button type="button" class="mini danger" data-remove-invigilator="${t.employeeId}">移除</button></div>`).join(''):'<div class="empty">暂未分配监考教师</div>';
+  const candidateList=cands.items||[];
+  const candidateRows=candidateList.length?candidateList.map(c=>`<div class="assignment-row"><div><b>${esc(c.studentName)}</b><small>${esc(c.studentNo)} · 座位 ${esc(c.seatNo||'—')}</small></div><button type="button" class="mini danger" data-remove-candidate="${c.enrollmentId}">移除</button></div>`).join(''):'<div class="empty">暂未分配考生</div>';
+  const remaining=(enrolls||[]).filter(e=>!e.assigned).length;
+  $('#form-fields').innerHTML=`
+    <div style="grid-column:1/-1;padding:10px 12px;border:1px solid #e4e8ee;border-radius:8px"><b>场次时间</b><div style="color:#6b7280;margin-top:4px">${esc(timeText)}　·　${esc(row.teachingClassNo)} · 已选 ${esc(row.enrolledCount)} 人</div></div>
+    <div style="grid-column:1/-1"><label>考场<select id="arrange-room">${roomOptions}</select></label><button type="button" class="mini" id="arrange-save-room">${row.examScheduleId?'更换考场':'安排考场'}</button></div>
+    ${extraSchedules.length?`<div style="grid-column:1/-1;padding:10px 12px;border:1px solid #e6c3be;background:#fbf3f2;border-radius:8px;color:#8a3c33">该考试存在 ${extraSchedules.length+1} 条历史考场安排（每场考试应只有 1 个考场）。<div style="margin-top:6px"><button type="button" class="mini" id="arrange-clean-schedules">保留首个考场并清理其余</button></div></div>`:''}
+    <div style="grid-column:1/-1"><div style="margin-bottom:6px"><b>监考教师</b></div>${invigRows}</div>
+    ${row.examScheduleId?`<div style="grid-column:1/-1"><label>添加监考教师<select id="arrange-invigilator">${teacherOpts||'<option value="">暂无可分配教师</option>'}</select></label><button type="button" class="mini" id="arrange-add-invigilator" ${teacherOpts?'':'disabled'}>添加监考</button></div>`:'<div style="grid-column:1/-1" class="empty">安排考场后可分配监考</div>'}
+    <div style="grid-column:1/-1"><div style="margin-bottom:6px"><b>考生座位</b>（座位随机生成）</div>${candidateRows}<div style="margin-top:8px"><button type="button" class="mini" id="arrange-assign-all" ${(!row.examScheduleId||remaining===0||extraSchedules.length)?'disabled':''}>一键分配剩余 ${remaining} 人</button></div></div>`;
+
+  $('#arrange-save-room').onclick=async()=>{
+    const roomId=$('#arrange-room').value;
+    if(!roomId){notify('请选择考场',true);return}
+    try{
+      if(row.examScheduleId)await request(`/admin/exam-schedules/${row.examScheduleId}`,{method:'PUT',body:JSON.stringify({classroomId:Number(roomId)})});
+      else await request('/admin/exam-schedules',{method:'POST',body:JSON.stringify({examId:Number(examId),classroomId:Number(roomId)})});
+      notify(row.examScheduleId?'考场已更换':'考场已安排');
+      await reloadArrange(examId);
+    }catch(e){notify(e.message,true)}
+  };
+  if($('#arrange-clean-schedules')){
+    $('#arrange-clean-schedules').onclick=async()=>{
+      if(!confirm(`确认删除 ${extraSchedules.length} 条多余考场安排？相关监考与考生座位将一并清除。`))return;
+      try{
+        for(const s of extraSchedules){
+          await request(`/admin/exam-schedules/${s.examScheduleId}`,{method:'DELETE'});
+        }
+        notify('多余考场安排已清理');await reloadArrange(examId);
+      }catch(e){notify(e.message,true)}
+    };
+  }
+  if($('#arrange-add-invigilator')){
+    $('#arrange-add-invigilator').onclick=async()=>{
+      const employeeId=$('#arrange-invigilator').value;
+      if(!employeeId){notify('请选择监考教师',true);return}
+      try{
+        await request(`/admin/exam-schedules/${row.examScheduleId}/invigilators`,{method:'POST',body:JSON.stringify({employeeId:Number(employeeId)})});
+        notify('监考教师已分配');await reloadArrange(examId);
+      }catch(e){notify(e.message,true)}
+    };
+  }
+  document.querySelectorAll('#form-fields [data-remove-invigilator]').forEach(b=>{
+    b.onclick=async()=>{
+      if(!confirm('确认取消该教师的监考安排？'))return;
+      try{
+        await request(`/admin/exam-schedules/${row.examScheduleId}/invigilators/${b.dataset.removeInvigilator}`,{method:'DELETE'});
+        notify('监考安排已取消');await reloadArrange(examId);
+      }catch(e){notify(e.message,true)}
+    };
+  });
+  $('#arrange-assign-all').onclick=async()=>{
+    try{
+      const res=await request(`/admin/exams/${examId}/candidates`,{method:'POST'});
+      notify(res.createdCount?`已随机分配 ${res.createdCount} 名考生`:'全部考生均已分配');
+      await reloadArrange(examId);
+    }catch(e){notify(e.message,true)}
+  };
+  document.querySelectorAll('#form-fields [data-remove-candidate]').forEach(b=>{
+    b.onclick=async()=>{
+      if(!confirm('确认移除该考生的座位分配？'))return;
+      try{
+        await request(`/admin/exams/${examId}/candidates/${b.dataset.removeCandidate}`,{method:'DELETE'});
+        notify('考生分配已移除');await reloadArrange(examId);
+      }catch(e){notify(e.message,true)}
+    };
+  });
 }
 function openPwdForm(userId){
   formCtx={key:'users',mode:'pwd',id:userId};
@@ -428,7 +515,7 @@ function openPwdForm(userId){
   $('#form-fields').innerHTML=`<label>新密码<input name="newPassword" type="text" required minlength="6" placeholder="至少 6 位"></label>`;
   $('#form-modal').classList.remove('hidden');
 }
-function closeForm(){$('#form-modal').classList.add('hidden');formCtx=null;$('#form-submit').disabled=false;$('#form-submit').textContent='保存'}
+function closeForm(){$('#form-modal').classList.add('hidden');formCtx=null;$('#form-submit').disabled=false;$('#form-submit').textContent='保存';$('#form-submit').style.display=''}
 function collectFields(mode){
   const cfg=MODULES[formCtx.key];const payload={};
   $('#form-fields').querySelectorAll('[name]').forEach(el=>{
@@ -465,33 +552,22 @@ async function submitForm(){
       await request(`/admin/teaching-classes/${id}/teachers`,{method:'POST',body:JSON.stringify({employeeId:Number(employeeId)})});
       notify('任课教师已分配');loadModule('teachingClasses',pages.teachingClasses);await openAssignments(row);return;
     }
-    if(mode==='invigilators'){
-      const row=formCtx.row,employeeId=$('#form-fields [name="employeeId"]').value;
-      if(!employeeId)throw Error('请选择要分配的教师');
-      await request(`/admin/exam-schedules/${id}/invigilators`,{method:'POST',body:JSON.stringify({employeeId:Number(employeeId)})});
-      notify('监考教师已分配');loadModule('examSchedules',pages.examSchedules);await openInvigilators(row);return;
-    }
-    if(mode==='candidates'){
-      const enrollmentId=$('#form-fields [name="enrollmentId"]').value;
-      const examScheduleId=$('#form-fields [name="examScheduleId"]').value;
-      if(!enrollmentId||!examScheduleId)throw Error('请选择考生与考试安排');
-      const seatNo=$('#form-fields [name="seatNo"]').value.trim();
-      const assignment={enrollmentId:Number(enrollmentId),examScheduleId:Number(examScheduleId)};
-      if(seatNo)assignment.seatNo=seatNo;
-      await request(`/admin/exams/${id}/candidates`,{method:'POST',body:JSON.stringify({assignments:[assignment]})});
-      notify('考生已分配');loadModule('exams',pages.exams);await openCandidates(formCtx.row);return;
-    }
     const payload=collectFields(mode);
+    if(key==='exams'&&mode==='create'){
+      const res=await request(MODULES.exams.api,{method:'POST',body:JSON.stringify(payload)});
+      notify(`已为 ${res.exams?.length||0} 个教学班创建考试`);
+      closeForm();loadModule('exams',pages.exams);return;
+    }
     if(mode==='pwd'){await request(`/admin/users/${id}/password`,{method:'PUT',body:JSON.stringify(payload)});notify('密码已重置');}
     else if(mode==='edit'){await request(`${MODULES[key].api}/${id}`,{method:'PUT',body:JSON.stringify(payload)});notify('修改成功');}
     else{await request(MODULES[key].api,{method:'POST',body:JSON.stringify(payload)});notify('创建成功');}
-    closeForm();if(['courses','classrooms','teachers','teachingClasses','exams'].includes(key))await loadReferenceData();loadModule(key,pages[key]);
+    closeForm();if(['courses','classrooms','teachers','teachingClasses'].includes(key))await loadReferenceData();loadModule(key,pages[key]);
   }catch(e){msg.textContent=e.message}
 }
 async function doDelete(key,id){
-  const label={teachingClasses:'撤销该教学班',schedules:'删除该排课记录',exams:'删除该考试',examSchedules:'删除该考试安排（同时清除该安排的监考与考生座位）'}[key]||'删除该记录';
+  const label={teachingClasses:'撤销该教学班',schedules:'删除该排课记录',exams:'删除该考试（同时清除该教学班的考场、监考与考生座位）'}[key]||'删除该记录';
   if(!confirm(`确认${label}？`))return;
-  try{await request(`${MODULES[key].api}/${id}`,{method:'DELETE'});notify('操作成功');if(['teachingClasses','exams'].includes(key))await loadReferenceData();loadModule(key,pages[key])}catch(e){notify(e.message,true)}
+  try{await request(`${MODULES[key].api}/${id}`,{method:'DELETE'});notify('操作成功');if(['teachingClasses'].includes(key))await loadReferenceData();loadModule(key,pages[key])}catch(e){notify(e.message,true)}
 }
 async function toggleUser(userId,status){
   if(!confirm(status==='disabled'?'确认停用该账号？停用后将无法登录。':'确认启用该账号？'))return;
@@ -499,17 +575,18 @@ async function toggleUser(userId,status){
 }
 
 async function loadReferenceData(){
-  const [majors,departments,courses,teachers,classrooms,teachingClasses,exams]=await Promise.all([
+  const [majors,departments,courses,teachers,classrooms,teachingClasses]=await Promise.all([
     request('/admin/majors'),request('/admin/departments'),
     request('/admin/courses?page=1&pageSize=100'),request('/admin/teachers?page=1&pageSize=100'),
-    request('/admin/classrooms?page=1&pageSize=100'),request('/admin/teaching-classes?page=1&pageSize=100'),
-    request('/admin/exams?page=1&pageSize=100')
+    request('/admin/classrooms?page=1&pageSize=100'),request('/admin/teaching-classes?page=1&pageSize=100')
   ]);
   refs.majors=majors;refs.departments=departments;refs.courses=courses.items||[];refs.teachers=teachers.items||[];
-  refs.classrooms=classrooms.items||[];refs.teachingClasses=teachingClasses.items||[];refs.exams=exams.items||[];
-  const filter=$('#class-course-filter'),selected=filter.value;
-  filter.innerHTML='<option value="">全部课程</option>'+refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）</option>`).join('');
-  filter.value=selected;
+  refs.classrooms=classrooms.items||[];refs.teachingClasses=teachingClasses.items||[];
+  document.querySelectorAll('select[data-course-filter]').forEach(filter=>{
+    const selected=filter.value;
+    filter.innerHTML='<option value="">全部课程</option>'+refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）</option>`).join('');
+    filter.value=selected;
+  });
 }
 
 /* ---------- init ---------- */

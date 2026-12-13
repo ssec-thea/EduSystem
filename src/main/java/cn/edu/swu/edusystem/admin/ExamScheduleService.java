@@ -4,7 +4,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,11 +30,12 @@ public class ExamScheduleService {
             + " JOIN courses c ON c.course_id=tc.course_id"
             + " JOIN classrooms r ON r.classroom_id=es.classroom_id";
 
-    public Map<String, Object> list(int page, int size, String academicYear, Integer semester) {
+    public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId) {
         AdminSupport.validatePage(page, size);
         String where = " WHERE 1=1"
                 + (academicYear == null || academicYear.isBlank() ? "" : " AND tc.academic_year=:year")
-                + (semester == null ? "" : " AND tc.term=:term");
+                + (semester == null ? "" : " AND tc.term=:term")
+                + (courseId == null ? "" : " AND tc.course_id=:courseId");
         var q = em.createNativeQuery(SELECT + where
                         + " ORDER BY es.exam_date DESC,es.start_time,tc.teaching_class_no LIMIT :lim OFFSET :off")
                 .setParameter("lim", size).setParameter("off", (page - 1) * size);
@@ -50,19 +50,30 @@ public class ExamScheduleService {
             q.setParameter("term", semester);
             count.setParameter("term", semester);
         }
+        if (courseId != null) {
+            q.setParameter("courseId", courseId);
+            count.setParameter("courseId", courseId);
+        }
         return AdminSupport.paged(mapRows(q.getResultList()), page, size,
                 ((Number) count.getSingleResult()).longValue());
     }
 
+    /** 安排考场：考试时间统一取自课程级场次，一个教学班考试只安排一个考场。 */
     @Transactional
-    public Map<String, Object> create(long examId, long classroomId, String examDate,
-                                      String startTime, String endTime) {
-        LocalDate date = parseDate(examDate);
-        LocalTime startsAt = parseTime(startTime, "开始时间");
-        LocalTime endsAt = parseTime(endTime, "结束时间");
-        validateTime(startsAt, endsAt);
+    public Map<String, Object> create(long examId, long classroomId) {
         long classId = requireExam(examId);
-        requireUsableClassroom(classroomId, classId);
+        if (AdminSupport.exists(em, "SELECT 1 FROM exam_schedules WHERE exam_id=?1", examId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教学班考试已安排考场，请直接修改考场");
+        }
+        Object[] slot = requireSession(examId);
+        LocalDate date = (LocalDate) slot[0];
+        LocalTime startsAt = (LocalTime) slot[1];
+        LocalTime endsAt = (LocalTime) slot[2];
+        long enrolled = enrolledCount(classId);
+        if (enrolled == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教学班没有选课学生，无法安排考试");
+        }
+        requireUsableClassroom(classroomId, enrolled);
         validateRoomConflict(classroomId, date, startsAt, endsAt, null);
         try {
             em.createNativeQuery("INSERT INTO exam_schedules(exam_id,classroom_id,exam_date,start_time,end_time)"
@@ -83,34 +94,30 @@ public class ExamScheduleService {
         return result;
     }
 
+    /** 修改考试安排只允许更换考场，考试时间由场次统一管理。 */
     @Transactional
-    public Map<String, Object> update(long id, Long examId, Long classroomId, String examDate,
-                                      String startTime, String endTime) {
+    public Map<String, Object> update(long id, Long classroomId) {
         List<?> rows = em.createNativeQuery("SELECT exam_id,classroom_id,exam_date,start_time,end_time"
                 + " FROM exam_schedules WHERE exam_schedule_id=?1").setParameter(1, id).getResultList();
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "考试安排不存在");
         }
-        if (examId == null && classroomId == null && examDate == null && startTime == null && endTime == null) {
+        if (classroomId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "没有可更新的字段");
         }
         Object[] current = (Object[]) rows.get(0);
-        long targetExamId = examId == null ? ((Number) current[0]).longValue() : examId;
-        long targetClassroomId = classroomId == null ? ((Number) current[1]).longValue() : classroomId;
-        LocalDate targetDate = examDate == null ? asLocalDate(current[2]) : parseDate(examDate);
-        LocalTime targetStart = startTime == null ? asLocalTime(current[3]) : parseTime(startTime, "开始时间");
-        LocalTime targetEnd = endTime == null ? asLocalTime(current[4]) : parseTime(endTime, "结束时间");
-        validateTime(targetStart, targetEnd);
-        long classId = requireExam(targetExamId);
-        requireUsableClassroom(targetClassroomId, classId);
-        applyCandidateLimits(id, targetExamId, targetClassroomId);
-        validateRoomConflict(targetClassroomId, targetDate, targetStart, targetEnd, id);
+        long examId = ((Number) current[0]).longValue();
+        LocalDate date = AdminSupport.toLocalDate(current[2]);
+        LocalTime startsAt = AdminSupport.toLocalTime(current[3]);
+        LocalTime endsAt = AdminSupport.toLocalTime(current[4]);
+        long classId = requireExam(examId);
+        long required = Math.max(enrolledCount(classId), AdminSupport.count(em,
+                "SELECT COUNT(*) FROM exam_candidates WHERE exam_schedule_id=" + id));
+        requireUsableClassroom(classroomId, required);
+        validateRoomConflict(classroomId, date, startsAt, endsAt, id);
         try {
-            em.createNativeQuery("UPDATE exam_schedules SET exam_id=?1,classroom_id=?2,exam_date=?3,"
-                            + "start_time=?4,end_time=?5 WHERE exam_schedule_id=?6")
-                    .setParameter(1, targetExamId).setParameter(2, targetClassroomId)
-                    .setParameter(3, targetDate).setParameter(4, targetStart)
-                    .setParameter(5, targetEnd).setParameter(6, id).executeUpdate();
+            em.createNativeQuery("UPDATE exam_schedules SET classroom_id=?1 WHERE exam_schedule_id=?2")
+                    .setParameter(1, classroomId).setParameter(2, id).executeUpdate();
         } catch (Exception e) {
             AdminSupport.rethrowDb(e, "考试安排已存在");
         }
@@ -245,46 +252,6 @@ public class ExamScheduleService {
         return items;
     }
 
-    private void validateTime(LocalTime start, LocalTime end) {
-        if (!end.isAfter(start)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "结束时间必须晚于开始时间");
-        }
-    }
-
-    private LocalDate parseDate(String value) {
-        if (value == null || value.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "考试日期不能为空");
-        }
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "考试日期格式应为 YYYY-MM-DD");
-        }
-    }
-
-    private LocalTime parseTime(String value, String label) {
-        if (value == null || value.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "不能为空");
-        }
-        try {
-            return LocalTime.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "格式应为 HH:mm 或 HH:mm:ss");
-        }
-    }
-
-    private LocalDate asLocalDate(Object value) {
-        if (value instanceof java.sql.Date date) return date.toLocalDate();
-        if (value instanceof LocalDate date) return date;
-        return LocalDate.parse(String.valueOf(value));
-    }
-
-    private LocalTime asLocalTime(Object value) {
-        if (value instanceof java.sql.Time time) return time.toLocalTime();
-        if (value instanceof LocalTime time) return time;
-        return LocalTime.parse(String.valueOf(value));
-    }
-
     private long requireExam(long examId) {
         List<?> rows = em.createNativeQuery("SELECT teaching_class_id FROM exams WHERE exam_id=?1")
                 .setParameter(1, examId).getResultList();
@@ -294,7 +261,28 @@ public class ExamScheduleService {
         return ((Number) rows.get(0)).longValue();
     }
 
-    private void requireUsableClassroom(long classroomId, long classId) {
+    private long enrolledCount(long classId) {
+        return AdminSupport.count(em, "SELECT COUNT(*) FROM enrollments WHERE teaching_class_id=" + classId);
+    }
+
+    /** 读取考试所属课程场次的日期与起止时间。 */
+    private Object[] requireSession(long examId) {
+        List<?> rows = em.createNativeQuery("SELECT s.exam_date,s.start_time,s.end_time"
+                        + " FROM exams e JOIN teaching_classes tc ON tc.teaching_class_id=e.teaching_class_id"
+                        + " JOIN course_exam_sessions s ON s.course_id=tc.course_id"
+                        + " AND s.academic_year=tc.academic_year AND s.term=tc.term AND s.exam_type=e.exam_type"
+                        + " WHERE e.exam_id=?1")
+                .setParameter(1, examId).getResultList();
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "该考试尚未设置场次考试时间，请先在考试管理中编辑考试时间");
+        }
+        Object[] row = (Object[]) rows.get(0);
+        return new Object[]{AdminSupport.toLocalDate(row[0]), AdminSupport.toLocalTime(row[1]),
+                AdminSupport.toLocalTime(row[2])};
+    }
+
+    private void requireUsableClassroom(long classroomId, long requiredSeats) {
         List<?> rows = em.createNativeQuery("SELECT capacity,classroom_status FROM classrooms WHERE classroom_id=?1")
                 .setParameter(1, classroomId).getResultList();
         if (rows.isEmpty()) {
@@ -304,27 +292,8 @@ public class ExamScheduleService {
         if (!"available".equals(room[1])) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "教室已停用，不能安排考试");
         }
-        long enrolled = AdminSupport.count(em, "SELECT COUNT(*) FROM enrollments WHERE teaching_class_id=" + classId);
-        if (((Number) room[0]).intValue() < enrolled) {
+        if (((Number) room[0]).longValue() < requiredSeats) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "考场容量小于该教学班已选人数");
-        }
-    }
-
-    /** 修改时如果已分配考生，考场容量不得小于该安排现有考生数。 */
-    private void applyCandidateLimits(long scheduleId, long examId, long classroomId) {
-        long candidates = AdminSupport.count(em, "SELECT COUNT(*) FROM exam_candidates"
-                + " WHERE exam_schedule_id=" + scheduleId);
-        if (candidates == 0) {
-            return;
-        }
-        if (examId != ((Number) em.createNativeQuery("SELECT exam_id FROM exam_schedules"
-                + " WHERE exam_schedule_id=" + scheduleId).getSingleResult()).longValue()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "该安排已分配考生，不能改挂其他考试");
-        }
-        int capacity = ((Number) em.createNativeQuery("SELECT capacity FROM classrooms WHERE classroom_id="
-                + classroomId).getSingleResult()).intValue();
-        if (capacity < candidates) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "考场容量小于该安排已分配考生数");
         }
     }
 
@@ -343,14 +312,15 @@ public class ExamScheduleService {
         }
     }
 
-    /** 读取安排的时间与教室信息，用于监考时间冲突校验。 */
+    /** 读取安排的时间，用于监考时间冲突校验。 */
     private Object[] requireSchedule(long scheduleId) {
-        List<?> rows = em.createNativeQuery("SELECT exam_date,start_time,end_time,classroom_id"
+        List<?> rows = em.createNativeQuery("SELECT exam_date,start_time,end_time"
                 + " FROM exam_schedules WHERE exam_schedule_id=?1").setParameter(1, scheduleId).getResultList();
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "考试安排不存在");
         }
         Object[] row = (Object[]) rows.get(0);
-        return new Object[]{asLocalDate(row[0]), asLocalTime(row[1]), asLocalTime(row[2])};
+        return new Object[]{AdminSupport.toLocalDate(row[0]), AdminSupport.toLocalTime(row[1]),
+                AdminSupport.toLocalTime(row[2])};
     }
 }
