@@ -182,6 +182,14 @@ public class ExamScheduleService {
         if ("resigned".equals(status)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "离职教师不能担任监考");
         }
+        List<?> account = em.createNativeQuery("SELECT account_status FROM users WHERE employee_id=?1 AND role='teacher'")
+                .setParameter(1, employeeId).getResultList();
+        if (account.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师尚未创建登录账号，不能担任监考");
+        }
+        if (!"active".equals(account.get(0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师账号已停用，不能担任监考");
+        }
         if (AdminSupport.exists(em, "SELECT 1 FROM invigilators WHERE employee_id=?1 AND exam_schedule_id=?2",
                 employeeId, scheduleId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师已分配本场监考");

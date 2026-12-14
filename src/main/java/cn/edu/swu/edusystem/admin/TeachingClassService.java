@@ -223,6 +223,14 @@ public class TeachingClassService {
         if (!"active".equals(teacher.get(0))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "离职教师不能分配任课");
         }
+        List<?> account = em.createNativeQuery("SELECT account_status FROM users WHERE employee_id=?1 AND role='teacher'")
+                .setParameter(1, employeeId).getResultList();
+        if (account.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师尚未创建登录账号，不能分配任课");
+        }
+        if (!"active".equals(account.get(0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师账号已停用，不能分配任课");
+        }
         if (AdminSupport.exists(em, "SELECT 1 FROM teaching_assignments WHERE teaching_class_id=?1 AND employee_id=?2",
                 classId, employeeId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师已分配到此教学班");

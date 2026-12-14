@@ -379,7 +379,7 @@ async function openAssignments(row){
   try{
     const d=await request(`/admin/teaching-classes/${row.teachingClassId}/teachers?page=1&pageSize=100`);
     const assigned=d.items||[],assignedIds=new Set(assigned.map(x=>String(x.employeeId)));
-    const candidates=refs.teachers.filter(t=>t.employmentStatus==='active'&&!assignedIds.has(String(t.employeeId)));
+    const candidates=refs.teachers.filter(t=>t.employmentStatus==='active'&&t.accountStatus==='active'&&!assignedIds.has(String(t.employeeId)));
     formCtx={key:'teachingClasses',mode:'assignments',id:row.teachingClassId,row};
     $('#form-title').textContent=`任课教师 · ${row.teachingClassNo}`;
     $('#form-message').textContent='';
@@ -440,7 +440,7 @@ async function renderArrange(examId){
   const timeText=row.examDate?`${row.examDate} ${row.startTime}-${row.endTime}`:'尚未设置场次时间';
   const roomOptions='<option value="">— 请选择考场 —</option>'+refs.classrooms.map(r=>`<option value="${r.classroomId}" ${String(r.classroomId)===String(row.classroomId)?'selected':''}>${esc(`${r.building} ${r.classroomNo} · 容量 ${r.capacity}${r.classroomStatus==='available'?'':' · 已停用'}`)}</option>`).join('');
   const assignedIds=new Set(invig.map(i=>String(i.employeeId)));
-  const teacherOpts=refs.teachers.filter(t=>t.employmentStatus==='active'&&!assignedIds.has(String(t.employeeId)))
+  const teacherOpts=refs.teachers.filter(t=>t.employmentStatus==='active'&&t.accountStatus==='active'&&!assignedIds.has(String(t.employeeId)))
     .map(t=>`<option value="${t.employeeId}">${esc(`${t.name}（${t.employeeNo}） · ${t.departmentName}`)}</option>`).join('');
   const invigRows=invig.length?invig.map(t=>`<div class="assignment-row"><div><b>${esc(t.name)}</b><small>${esc(t.employeeNo)} · ${esc(t.departmentName)}</small></div><button type="button" class="mini danger" data-remove-invigilator="${t.employeeId}">移除</button></div>`).join(''):'<div class="empty">暂未分配监考教师</div>';
   const candidateList=cands.items||[];
