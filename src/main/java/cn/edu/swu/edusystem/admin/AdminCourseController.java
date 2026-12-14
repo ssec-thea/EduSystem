@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,10 +26,10 @@ public class AdminCourseController {
             @NotNull @DecimalMin("0.0") @DecimalMax("99.9") BigDecimal credits,
             @NotNull @Min(1) @Max(65535) Integer hours,
             @NotBlank @Size(max = 30) String courseCategory,
-            @Min(1) Long majorId) {}
+            List<@Min(1) Long> majorIds) {}
 
     public record UpdateBody(String name, BigDecimal credits, Integer hours, String courseCategory,
-                             Long majorId, String courseStatus) {}
+                             List<@Min(1) Long> majorIds, String courseStatus) {}
 
     @GetMapping
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
@@ -40,13 +41,13 @@ public class AdminCourseController {
     @PostMapping
     public ApiResponse<?> create(@Valid @RequestBody CreateBody body) {
         return ApiResponse.ok(svc.create(body.courseNo(), body.name(), body.credits(), body.hours(),
-                body.courseCategory(), body.majorId()));
+                body.courseCategory(), body.majorIds()));
     }
 
     @PutMapping("/{courseId}")
     public ApiResponse<?> update(@PathVariable @Positive Long courseId, @RequestBody UpdateBody body) {
         return ApiResponse.ok(svc.update(courseId, body.name(), body.credits(), body.hours(),
-                body.courseCategory(), body.majorId(), body.courseStatus()));
+                body.courseCategory(), body.majorIds(), body.courseStatus()));
     }
 
     @DeleteMapping("/{courseId}")

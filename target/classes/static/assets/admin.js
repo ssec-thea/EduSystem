@@ -48,7 +48,7 @@ const MODULES={
       {label:'类别',html:r=>esc(r.courseCategory||'—')},
       {label:'学分',html:r=>esc(r.credits)},
       {label:'学时',html:r=>esc(r.hours)},
-      {label:'专业',html:r=>esc(r.majorName?`${r.majorName}`:'—（公共课）')},
+      {label:'专业',html:r=>esc(r.majorNames||'—（公共课）')},
       {label:'状态',html:r=>sChip(r.courseStatus)},
       {label:'创建时间',html:r=>esc(r.createdAt)}
     ],
@@ -58,7 +58,7 @@ const MODULES={
       {name:'credits',label:'学分',type:'number',step:'0.1',min:'0',required:true},
       {name:'hours',label:'总学时',type:'number',min:'1',required:true},
       {name:'courseCategory',label:'课程类别',type:'select',options:CAT_OPTS,required:true},
-      {name:'majorId',label:'所属专业',type:'select',optionsRef:'majors',allowEmpty:true,emptyLabel:'— 公共课（不归属专业） —'},
+      {name:'majorIds',label:'所属专业（可多选）',type:'multiselect',optionsRef:'majors',hint:'不勾选任何专业表示公共课（不归属任何专业）'},
       {name:'courseStatus',label:'状态',type:'select',options:CSTATUS_OPTS,show:'edit'}
     ]},
   classrooms:{title:'教室管理',api:'/admin/classrooms',idKey:'classroomId',search:'building',
@@ -290,6 +290,13 @@ async function openForm(key,mode,row){
       const text=row&&row.username?`${row.username}${row.accountStatus?'（'+(row.accountStatus==='active'?'启用':'停用')+'）':''}`:'未关联（请在账号管理新建账号）';
       return `<label>${esc(f.label)}<input type="text" value="${esc(text)}" disabled></label>`;
     }
+    if(f.type==='multiselect'){
+      const opts=resolveOptions(f);
+      const cur=row?row[f.valueKey||f.name]:null;
+      const sel=new Set(Array.isArray(cur)?cur.map(String):[]);
+      const items=opts.map(o=>`<label class="ms-item"><input type="checkbox" name="${f.name}" value="${esc(o.v)}" ${sel.has(String(o.v))?'checked':''}><span>${esc(o.label)}</span></label>`).join('');
+      return `<div class="form-multiselect"><div class="ms-title">${esc(f.label)}</div><div class="ms-list">${items||'<span class="muted">暂无可选专业</span>'}</div>${f.hint?`<small class="muted">${esc(f.hint)}</small>`:''}</div>`;
+    }
     let v=row?row[f.valueKey||f.name]??'':(f.def??'');
     let input;
     if(f.type==='select'){
@@ -518,8 +525,12 @@ function collectFields(mode){
   $('#form-fields').querySelectorAll('[name]').forEach(el=>{
     const name=el.name,raw=el.value;
     if(el.disabled){return} // 只读展示字段不入参
-    if(raw===''||raw==null){return}
     const f=cfg.fields?cfg.fields.find(x=>x.name===name):null;
+    if(f&&f.type==='multiselect'){
+      payload[name]=[...$('#form-fields').querySelectorAll(`[name="${name}"]`)].filter(x=>x.checked).map(x=>Number(x.value));
+      return;
+    }
+    if(raw===''||raw==null){return}
     const type=f?f.type:(name==='newPassword'?'text':'text');
     if(type==='number')payload[name]=Number(raw);
     else if(f&&f.tz)payload[name]=raw+':00+08:00'; // datetime-local -> append seconds + tz
