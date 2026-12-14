@@ -18,6 +18,8 @@ public class CourseService {
     @PersistenceContext private EntityManager em;
     private static final Set<String> TYPES = Set.of("theory", "lab", "pe", "politics", "elective");
     private static final Set<String> STATUS = Set.of("active", "inactive");
+    /** 课程类别固定枚举：专业必修、专业选修、通识必修、通识选修。 */
+    private static final Set<String> CATEGORIES = Set.of("专业必修", "专业选修", "通识必修", "通识选修");
 
     public Map<String, Object> list(int page, int size, String keyword) {
         AdminSupport.validatePage(page, size);
@@ -61,6 +63,9 @@ public class CourseService {
         if (!TYPES.contains(courseType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类型无效");
         }
+        if (courseCategory == null || !CATEGORIES.contains(courseCategory)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类别无效，只能为专业必修、专业选修、通识必修、通识选修");
+        }
         validateCreditsHours(credits, hours);
         if (majorId != null && !AdminSupport.exists(em, "SELECT 1 FROM majors WHERE major_id=?1", majorId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "专业不存在");
@@ -93,6 +98,9 @@ public class CourseService {
         }
         if (courseStatus != null && !courseStatus.isBlank() && !STATUS.contains(courseStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程状态无效");
+        }
+        if (courseCategory != null && !courseCategory.isBlank() && !CATEGORIES.contains(courseCategory)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类别无效，只能为专业必修、专业选修、通识必修、通识选修");
         }
         if (credits != null || hours != null) validateCreditsHours(credits, hours);
         if (majorId != null && !AdminSupport.exists(em, "SELECT 1 FROM majors WHERE major_id=?1", majorId)) {

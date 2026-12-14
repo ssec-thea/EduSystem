@@ -34,6 +34,7 @@ function eChip(v){return v?chip(EXAM_TYPE_LABEL[v]||v,EXAM_TYPE_COLOR[v]||'#9aa1
 const GENDER_OPTS=[{v:'male',label:'男'},{v:'female',label:'女'}];
 const TYPE_OPTS=Object.keys(TYPE_LABEL).map(v=>({v,label:TYPE_LABEL[v]}));
 const CSTATUS_OPTS=[{v:'active',label:'启用'},{v:'inactive',label:'停用'}];
+const CAT_OPTS=[{v:'专业必修',label:'专业必修'},{v:'专业选修',label:'专业选修'},{v:'通识必修',label:'通识必修'},{v:'通识选修',label:'通识选修'}];
 const RSTATUS_OPTS=[{v:'available',label:'可用'},{v:'inactive',label:'停用'}];
 const EMP_OPTS=[{v:'active',label:'在职'},{v:'resigned',label:'离职'}];
 const STU_OPTS=[{v:'enrolled',label:'在读'},{v:'suspended',label:'休学'},{v:'graduated',label:'已毕业'},{v:'withdrawn',label:'退学'}];
@@ -61,7 +62,7 @@ const MODULES={
       {name:'name',label:'课程名称',type:'text',required:true},
       {name:'credits',label:'学分',type:'number',step:'0.1',min:'0',required:true},
       {name:'hours',label:'总学时',type:'number',min:'1',required:true},
-      {name:'courseCategory',label:'课程类别',type:'text',required:true,placeholder:'如 专业必修 / 通识必修'},
+      {name:'courseCategory',label:'课程类别',type:'select',options:CAT_OPTS,required:true},
       {name:'courseType',label:'课程类型',type:'select',options:TYPE_OPTS,def:'theory'},
       {name:'majorId',label:'所属专业',type:'select',optionsRef:'majors',allowEmpty:true,emptyLabel:'— 公共课（不归属专业） —'},
       {name:'courseStatus',label:'状态',type:'select',options:CSTATUS_OPTS,show:'edit'}
