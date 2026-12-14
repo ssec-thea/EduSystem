@@ -1,6 +1,6 @@
 /* 管理员教学与基础资料控制台 */
 const $=s=>document.querySelector(s);const tokenKey='edusystem.token';let token=sessionStorage.getItem(tokenKey);
-const refs={majors:[],departments:[],courses:[],teachers:[],classrooms:[],teachingClasses:[]};
+const refs={majors:[],departments:[],courses:[],teachers:[],classrooms:[],teachingClasses:[],adminClasses:[]};
 const pages={courses:1,classrooms:1,teachingClasses:1,schedules:1,exams:1,teachers:1,students:1,users:1,settings:1};
 let current='courses',formCtx=null;
 
@@ -79,6 +79,7 @@ const MODULES={
     columns:[
       {label:'教学班',html:r=>`<b>${esc(r.teachingClassNo)}</b><small>${esc(r.courseNo)}</small>`},
       {label:'课程',html:r=>esc(r.courseName)},
+      {label:'类型 / 行政班',html:r=>r.required?`${chip('必修','#e7f0ea','#2f6b4f')}<small>${esc(r.adminMajorName||'')} · ${esc(r.adminEnrollmentYear||'')}级 · ${esc(r.adminClassName||'')}</small>`:'<span class="muted">选修（学生自选）</span>'},
       {label:'学年学期',html:r=>`${esc(r.academicYear)}<small>第 ${esc(r.semester)} 学期</small>`},
       {label:'人数',html:r=>`${esc(r.enrolledCount)} / ${esc(r.capacity)}`},
       {label:'任课教师',html:r=>esc(r.teacherNames||'暂未分配')},
@@ -89,7 +90,7 @@ const MODULES={
       {name:'teachingClassNo',label:'教学班编号',type:'text',required:true,maxlength:'12'},
       {name:'academicYear',label:'学年',type:'text',required:true,placeholder:'如 2026-2027'},
       {name:'semester',label:'学期',type:'select',options:SEM_OPTS,required:true},
-      {name:'capacity',label:'教学班容量',type:'number',min:'1',max:'65535',required:true},
+      {name:'capacity',label:'教学班容量',type:'number',min:'1',max:'65535'},
       {name:'status',valueKey:'classStatus',label:'状态',type:'select',options:CLASS_OPTS,show:'edit'}
     ]},
   schedules:{title:'排课管理',api:'/admin/schedules',idKey:'classScheduleId',
@@ -278,8 +279,46 @@ function resolveOptions(field){
   if(field.optionsRef==='teachingClasses')return refs.teachingClasses.filter(c=>['pending','registration_open','in_progress'].includes(c.classStatus)).map(c=>({v:c.teachingClassId,label:`${c.teachingClassNo} · ${c.courseName} · ${c.academicYear} 第${c.semester}学期 · ${c.capacity}人`}));
   return [];
 }
+function openTeachingClassCreate(){
+  formCtx={key:'teachingClasses',mode:'create'};
+  $('#form-title').textContent='新建教学班';
+  $('#form-message').textContent='';
+  $('#form-submit').textContent='保存';$('#form-submit').disabled=false;$('#form-submit').style.display='';
+  const courseOpts=refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）${c.courseStatus==='active'?'':' · 已停用'}</option>`).join('');
+  $('#form-fields').innerHTML=`
+    <label>课程<select name="courseId" required>${courseOpts||'<option value="">暂无课程</option>'}</select></label>
+    <label>教学班编号<input name="teachingClassNo" type="text" required maxlength="12"></label>
+    <label>学年<input name="academicYear" type="text" required placeholder="如 2026-2027"></label>
+    <label>学期<select name="semester">${SEM_OPTS.map(o=>`<option value="${o.v}">${esc(o.label)}</option>`).join('')}</select></label>
+    <label data-wide id="tc-admin-wrap" class="hidden">行政班<select name="adminClassKey"></select><small class="muted" id="tc-admin-hint"></small></label>
+    <label data-wide id="tc-capacity-wrap">教学班容量<input name="capacity" type="number" min="1" max="65535" value="40"></label>
+    <div data-wide class="notice" id="tc-hint" style="border:1px dashed #c8d2e0;border-radius:8px;padding:10px 12px;font-size:13px;color:#374151"></div>`;
+  const courseSel=$('#form-fields [name="courseId"]');
+  const update=()=>{
+    const course=refs.courses.find(c=>String(c.courseId)===String(courseSel.value));
+    const required=!!course&&['专业必修','通识必修'].includes(course.courseCategory);
+    const admWrap=$('#tc-admin-wrap'),capWrap=$('#tc-capacity-wrap'),hint=$('#tc-hint');
+    if(required){
+      admWrap.classList.remove('hidden');capWrap.classList.add('hidden');
+      const majorIds=new Set((course.majors||[]).map(m=>String(m.majorId)));
+      const list=(refs.adminClasses||[]).filter(a=>majorIds.size===0||majorIds.has(String(a.majorId)));
+      const sel=$('#form-fields [name="adminClassKey"]');
+      sel.innerHTML=list.length?list.map(a=>`<option value="${a.majorId}|${a.enrollmentYear}|${esc(a.className)}">${esc(a.majorName)} · ${esc(a.enrollmentYear)}级 · ${esc(a.className)}（${esc(a.studentCount)}人）</option>`).join(''):'<option value="">无可选行政班</option>';
+      $('#tc-admin-hint').textContent='必修课：名单=所选行政班全部在读学生，容量自动等于行政班人数';
+      hint.innerHTML=(course.majors&&course.majors.length)?`专业范围：${course.majors.map(m=>esc(m.majorName)).join('、')}`:'通识必修：覆盖全校所有行政班';
+    }else{
+      admWrap.classList.add('hidden');capWrap.classList.remove('hidden');
+      hint.innerHTML='选修课：学生自主选课，此处仅需设置教学班容量';
+    }
+  };
+  courseSel.onchange=update;
+  update();
+  $('#form-modal').classList.remove('hidden');
+  setTimeout(()=>$('#form-fields [name="teachingClassNo"]')?.focus(),50);
+}
 async function openForm(key,mode,row){
   const cfg=MODULES[key];if(!cfg.fields)return;
+  if(key==='teachingClasses'&&mode==='create'){return openTeachingClassCreate();}
   formCtx={key,mode,id:row?row[cfg.idKey]:null,row};
   $('#form-submit').textContent='保存';$('#form-submit').disabled=false;$('#form-submit').style.display='';
   $('#form-title').textContent=(mode==='edit'?'编辑':'新建')+cfg.title;
@@ -560,6 +599,32 @@ async function submitForm(){
       await request(`/admin/teaching-classes/${id}/teachers`,{method:'POST',body:JSON.stringify({employeeId:Number(employeeId)})});
       notify('任课教师已分配');loadModule('teachingClasses',pages.teachingClasses);await openAssignments(row);return;
     }
+    if(mode==='create'&&key==='teachingClasses'){
+      const f=$('#form-fields');
+      const courseId=f.querySelector('[name="courseId"]').value;
+      if(!courseId)throw Error('请选择课程');
+      const teachingClassNo=f.querySelector('[name="teachingClassNo"]').value.trim();
+      const academicYear=f.querySelector('[name="academicYear"]').value.trim();
+      const semester=Number(f.querySelector('[name="semester"]').value);
+      const course=refs.courses.find(c=>String(c.courseId)===String(courseId));
+      const required=!!course&&['专业必修','通识必修'].includes(course.courseCategory);
+      const payload={courseId:Number(courseId),teachingClassNo,academicYear,semester};
+      if(required){
+        const ak=f.querySelector('[name="adminClassKey"]').value;
+        if(!ak)throw Error('请选择行政班');
+        const parts=ak.split('|');
+        payload.adminMajorId=Number(parts[0]);
+        payload.adminEnrollmentYear=Number(parts[1]);
+        payload.adminClassName=parts.slice(2).join('|');
+      }else{
+        const cap=f.querySelector('[name="capacity"]').value;
+        if(!cap||Number(cap)<1)throw Error('请填写教学班容量');
+        payload.capacity=Number(cap);
+      }
+      const res=await request(MODULES.teachingClasses.api,{method:'POST',body:JSON.stringify(payload)});
+      notify(required?`教学班已创建，自动入班 ${res.enrolledCount||0} 人`:'教学班已创建');
+      closeForm();await loadReferenceData();loadModule('teachingClasses',pages.teachingClasses);return;
+    }
     const payload=collectFields(mode);
     if(key==='exams'&&mode==='create'){
       const res=await request(MODULES.exams.api,{method:'POST',body:JSON.stringify(payload)});
@@ -583,13 +648,14 @@ async function toggleUser(userId,status){
 }
 
 async function loadReferenceData(){
-  const [majors,departments,courses,teachers,classrooms,teachingClasses]=await Promise.all([
+  const [majors,departments,courses,teachers,classrooms,teachingClasses,adminClasses]=await Promise.all([
     request('/admin/majors'),request('/admin/departments'),
     request('/admin/courses?page=1&pageSize=100'),request('/admin/teachers?page=1&pageSize=100'),
-    request('/admin/classrooms?page=1&pageSize=100'),request('/admin/teaching-classes?page=1&pageSize=100')
+    request('/admin/classrooms?page=1&pageSize=100'),request('/admin/teaching-classes?page=1&pageSize=100'),
+    request('/admin/administrative-classes')
   ]);
   refs.majors=majors;refs.departments=departments;refs.courses=courses.items||[];refs.teachers=teachers.items||[];
-  refs.classrooms=classrooms.items||[];refs.teachingClasses=teachingClasses.items||[];
+  refs.classrooms=classrooms.items||[];refs.teachingClasses=teachingClasses.items||[];refs.adminClasses=adminClasses||[];
   document.querySelectorAll('select[data-course-filter]').forEach(filter=>{
     const selected=filter.value;
     filter.innerHTML='<option value="">全部课程</option>'+refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）</option>`).join('');

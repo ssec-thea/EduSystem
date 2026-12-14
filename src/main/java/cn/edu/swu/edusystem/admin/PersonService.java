@@ -208,19 +208,42 @@ public class PersonService {
         if (!AdminSupport.exists(em, "SELECT 1 FROM majors WHERE major_id=?1", majorId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "专业不存在");
         }
+        long sid;
         try {
             em.createNativeQuery("INSERT INTO students(student_no,full_name,gender,national_id,phone,enrollment_year,class_name,major_id)"
                     + " VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
                     .setParameter(1, studentNo).setParameter(2, name).setParameter(3, gender).setParameter(4, nationalId)
                     .setParameter(5, phone).setParameter(6, enrollmentYear).setParameter(7, className).setParameter(8, majorId)
                     .executeUpdate();
-            long sid = AdminSupport.lastId(em);
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("studentId", sid); r.put("studentNo", studentNo); r.put("name", name);
-            return r;
+            sid = AdminSupport.lastId(em);
         } catch (Exception e) {
             AdminSupport.rethrowDb(e, "学号或身份证号已存在");
             return null;
+        }
+        autoEnrollRequired(sid, majorId, enrollmentYear, className);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("studentId", sid); r.put("studentNo", studentNo); r.put("name", name);
+        return r;
+    }
+
+    /** 新增学生时，自动加入其行政班已开设的必修课教学班，并同步容量与名单一致。 */
+    private void autoEnrollRequired(long studentId, long majorId, int enrollmentYear, String className) {
+        if (className == null || className.isBlank()) return;
+        List<?> rows = em.createNativeQuery("SELECT teaching_class_id FROM teaching_classes"
+                        + " WHERE admin_major_id=?1 AND admin_enrollment_year=?2 AND admin_class_name=?3"
+                        + " AND class_status IN ('pending','registration_open','in_progress')")
+                .setParameter(1, majorId).setParameter(2, enrollmentYear).setParameter(3, className)
+                .getResultList();
+        for (Object o : rows) {
+            long tcId = ((Number) o).longValue();
+            if (AdminSupport.exists(em, "SELECT 1 FROM enrollments WHERE student_id=?1 AND teaching_class_id=?2",
+                    studentId, tcId)) {
+                continue;
+            }
+            em.createNativeQuery("INSERT INTO enrollments(student_id,teaching_class_id) VALUES(?1,?2)")
+                    .setParameter(1, studentId).setParameter(2, tcId).executeUpdate();
+            em.createNativeQuery("UPDATE teaching_classes SET max_students=max_students+1 WHERE teaching_class_id=?1")
+                    .setParameter(1, tcId).executeUpdate();
         }
     }
 

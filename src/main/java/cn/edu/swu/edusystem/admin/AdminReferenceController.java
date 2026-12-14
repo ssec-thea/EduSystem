@@ -20,4 +20,9 @@ public class AdminReferenceController {
     public ApiResponse<?> majors() {
         return ApiResponse.ok(svc.majors());
     }
+
+    @GetMapping("/administrative-classes")
+    public ApiResponse<?> administrativeClasses() {
+        return ApiResponse.ok(svc.administrativeClasses());
+    }
 }

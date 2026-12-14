@@ -18,6 +18,8 @@ public class TeachingClassService {
     private static final Set<String> STATUS = Set.of(
             "pending", "registration_open", "in_progress", "completed", "cancelled");
     private static final Set<String> ACTIVE_STATUS = Set.of("pending", "registration_open", "in_progress");
+    /** 必修课类别：由管理员按行政班排课，学生不可自主选退。 */
+    private static final Set<String> REQUIRED_CATEGORIES = Set.of("专业必修", "通识必修");
 
     public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId) {
         AdminSupport.validatePage(page, size);
@@ -25,14 +27,16 @@ public class TeachingClassService {
                 + (academicYear == null || academicYear.isBlank() ? "" : " AND tc.academic_year=:year")
                 + (semester == null ? "" : " AND tc.term=:term")
                 + (courseId == null ? "" : " AND tc.course_id=:courseId");
-        String from = " FROM teaching_classes tc JOIN courses c ON c.course_id=tc.course_id" + where;
+        String from = " FROM teaching_classes tc JOIN courses c ON c.course_id=tc.course_id"
+                + " LEFT JOIN majors am ON am.major_id=tc.admin_major_id" + where;
         String select = "SELECT tc.teaching_class_id,tc.teaching_class_no,c.course_id,c.course_no,c.course_name,"
                 + "tc.academic_year,tc.term,tc.max_students,tc.class_status,"
                 + "(SELECT COUNT(*) FROM enrollments en WHERE en.teaching_class_id=tc.teaching_class_id),"
                 + "(SELECT GROUP_CONCAT(DISTINCT e.full_name ORDER BY e.full_name SEPARATOR '、')"
                 + " FROM teaching_assignments ta JOIN employees e ON e.employee_id=ta.employee_id"
                 + " WHERE ta.teaching_class_id=tc.teaching_class_id),"
-                + "DATE_FORMAT(tc.created_at,'%Y-%m-%d %H:%i:%s')"
+                + "DATE_FORMAT(tc.created_at,'%Y-%m-%d %H:%i:%s'),"
+                + "tc.admin_major_id,am.major_name,tc.admin_enrollment_year,tc.admin_class_name"
                 + from + " ORDER BY tc.academic_year DESC,tc.term,tc.teaching_class_no LIMIT :lim OFFSET :off";
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
         var count = em.createNativeQuery("SELECT COUNT(*)" + from);
@@ -53,6 +57,11 @@ public class TeachingClassService {
             m.put("enrolledCount", a[9]);
             m.put("teacherNames", a[10] == null ? "" : a[10]);
             m.put("createdAt", a[11]);
+            m.put("adminMajorId", a[12]);
+            m.put("adminMajorName", a[13]);
+            m.put("adminEnrollmentYear", ReferenceService.yearValue(a[14]));
+            m.put("adminClassName", a[15]);
+            m.put("required", a[12] != null);
             items.add(m);
         }
         return AdminSupport.paged(items, page, size, ((Number) count.getSingleResult()).longValue());
@@ -77,18 +86,47 @@ public class TeachingClassService {
 
     @Transactional
     public Map<String, Object> create(long courseId, String teachingClassNo, String academicYear,
-                                      int semester, int capacity) {
-        requireActiveCourse(courseId);
-        try {
-            em.createNativeQuery("INSERT INTO teaching_classes(teaching_class_no,course_id,academic_year,term,max_students)"
-                    + " VALUES(?1,?2,?3,?4,?5)")
-                    .setParameter(1, teachingClassNo).setParameter(2, courseId)
-                    .setParameter(3, academicYear).setParameter(4, semester).setParameter(5, capacity)
-                    .executeUpdate();
-        } catch (Exception e) {
-            AdminSupport.rethrowDb(e, "教学班编号已存在");
+                                      int semester, Integer capacity,
+                                      Long adminMajorId, Integer adminEnrollmentYear, String adminClassName) {
+        CourseMeta meta = courseMeta(courseId);
+        boolean required = REQUIRED_CATEGORIES.contains(meta.category());
+        if (required) {
+            if (adminMajorId == null || adminEnrollmentYear == null
+                    || adminClassName == null || adminClassName.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "必修课需选择行政班（专业、入学年份、班级）");
+            }
+            if (!meta.majorIds().isEmpty() && !meta.majorIds().contains(adminMajorId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该课程不面向所选行政班的专业");
+            }
+            List<Long> studentIds = eligibleStudentIds(adminMajorId, adminEnrollmentYear, adminClassName);
+            if (studentIds.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "所选行政班无可入班的学生");
+            }
+            if (AdminSupport.exists(em, "SELECT 1 FROM teaching_classes WHERE course_id=?1 AND academic_year=?2"
+                            + " AND term=?3 AND admin_major_id=?4 AND admin_enrollment_year=?5 AND admin_class_name=?6"
+                            + " AND class_status<>'cancelled'",
+                    courseId, academicYear, semester, adminMajorId, adminEnrollmentYear, adminClassName)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该课程该学期已存在此行政班的教学班");
+            }
+            long id = insertTeachingClass(teachingClassNo, courseId, academicYear, semester, studentIds.size(),
+                    adminMajorId, adminEnrollmentYear, adminClassName);
+            for (Long sid : studentIds) {
+                em.createNativeQuery("INSERT INTO enrollments(student_id,teaching_class_id) VALUES(?1,?2)")
+                        .setParameter(1, sid).setParameter(2, id).executeUpdate();
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("teachingClassId", id);
+            result.put("teachingClassNo", teachingClassNo);
+            result.put("courseId", courseId);
+            result.put("status", "pending");
+            result.put("capacity", studentIds.size());
+            result.put("enrolledCount", studentIds.size());
+            return result;
         }
-        long id = AdminSupport.lastId(em);
+        if (capacity == null || capacity < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "选修课教学班需设置容量");
+        }
+        long id = insertTeachingClass(teachingClassNo, courseId, academicYear, semester, capacity, null, null, null);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("teachingClassId", id);
         result.put("teachingClassNo", teachingClassNo);
@@ -97,10 +135,55 @@ public class TeachingClassService {
         return result;
     }
 
+    private long insertTeachingClass(String teachingClassNo, long courseId, String academicYear, int semester,
+                                     long capacity, Long adminMajorId, Integer adminEnrollmentYear, String adminClassName) {
+        try {
+            em.createNativeQuery("INSERT INTO teaching_classes(teaching_class_no,course_id,academic_year,term,max_students,"
+                            + "admin_major_id,admin_enrollment_year,admin_class_name) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
+                    .setParameter(1, teachingClassNo).setParameter(2, courseId).setParameter(3, academicYear)
+                    .setParameter(4, semester).setParameter(5, capacity).setParameter(6, adminMajorId)
+                    .setParameter(7, adminEnrollmentYear).setParameter(8, adminClassName).executeUpdate();
+        } catch (Exception e) {
+            AdminSupport.rethrowDb(e, "教学班编号已存在");
+        }
+        return AdminSupport.lastId(em);
+    }
+
+    private List<Long> eligibleStudentIds(long majorId, int enrollmentYear, String className) {
+        List<Long> ids = new ArrayList<>();
+        for (Object o : em.createNativeQuery("SELECT student_id FROM students"
+                + " WHERE major_id=?1 AND enrollment_year=?2 AND class_name=?3 AND student_status='enrolled'")
+                .setParameter(1, majorId).setParameter(2, enrollmentYear).setParameter(3, className)
+                .getResultList()) {
+            ids.add(((Number) o).longValue());
+        }
+        return ids;
+    }
+
+    private record CourseMeta(String category, Set<Long> majorIds) {}
+
+    private CourseMeta courseMeta(long courseId) {
+        List<?> rows = em.createNativeQuery("SELECT course_status,course_category FROM courses WHERE course_id=?1")
+                .setParameter(1, courseId).getResultList();
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程不存在");
+        }
+        Object[] a = (Object[]) rows.get(0);
+        if (!"active".equals(a[0])) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "课程已停用，不能用于教学班");
+        }
+        Set<Long> majorIds = new java.util.LinkedHashSet<>();
+        for (Object o : em.createNativeQuery("SELECT major_id FROM course_majors WHERE course_id=?1")
+                .setParameter(1, courseId).getResultList()) {
+            majorIds.add(((Number) o).longValue());
+        }
+        return new CourseMeta((String) a[1], majorIds);
+    }
+
     @Transactional
     public Map<String, Object> update(long id, Long courseId, String teachingClassNo, String academicYear,
                                       Integer semester, Integer capacity, String status) {
-        List<?> rows = em.createNativeQuery("SELECT course_id,max_students,class_status,academic_year,term"
+        List<?> rows = em.createNativeQuery("SELECT course_id,max_students,class_status,academic_year,term,admin_major_id"
                 + " FROM teaching_classes WHERE teaching_class_id=?1").setParameter(1, id).getResultList();
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "教学班不存在");
@@ -114,6 +197,9 @@ public class TeachingClassService {
         }
         if (courseId != null) {
             requireActiveCourse(courseId);
+            if (current[5] != null && courseId != ((Number) current[0]).longValue()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "必修课教学班不能更换课程");
+            }
         }
         if (capacity != null) {
             long enrolled = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM enrollments WHERE teaching_class_id=?1")

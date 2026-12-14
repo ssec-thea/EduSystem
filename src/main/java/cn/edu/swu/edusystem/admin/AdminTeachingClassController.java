@@ -27,7 +27,10 @@ public class AdminTeachingClassController {
             @NotBlank @Size(max = 12) String teachingClassNo,
             @NotBlank @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
             @NotNull @Min(1) @Max(2) Integer semester,
-            @NotNull @Min(1) @Max(65535) Integer capacity) {}
+            @Min(1) @Max(65535) Integer capacity,
+            @Positive Long adminMajorId,
+            @Min(2000) @Max(2100) Integer adminEnrollmentYear,
+            @Size(max = 30) String adminClassName) {}
 
     public record UpdateBody(
             @Positive Long courseId,
@@ -51,7 +54,7 @@ public class AdminTeachingClassController {
     @PostMapping
     public ApiResponse<?> create(@Valid @RequestBody CreateBody body) {
         return ApiResponse.ok(svc.create(body.courseId(), body.teachingClassNo(), body.academicYear(),
-                body.semester(), body.capacity()));
+                body.semester(), body.capacity(), body.adminMajorId(), body.adminEnrollmentYear(), body.adminClassName()));
     }
 
     @PutMapping("/{teachingClassId}")
