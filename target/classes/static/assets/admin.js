@@ -14,8 +14,6 @@ async function request(path,options={}){
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(text,error=false){const el=$('#app-message');el.textContent=text;el.classList.toggle('error',error);el.classList.add('shown');setTimeout(()=>el.classList.remove('shown'),4500)}
 function chip(text,bg,fg){return `<span class="status-badge" style="background:${bg};color:${fg||'#fff'}">${esc(text)}</span>`}
-const TYPE_LABEL={theory:'理论课',lab:'实验课',pe:'体育课',politics:'思政课',elective:'选修/实践'};
-const TYPE_COLOR={theory:'#4a86d8',lab:'#3aa367',pe:'#e0902c',politics:'#8b6ad4',elective:'#35a0b5'};
 const STATUS_COLOR={active:'#2fa36a',inactive:'#9aa1ab',available:'#2fa36a',enabled:'#2fa36a',disabled:'#b45043',resigned:'#b45043',withdrawn:'#b45043',suspended:'#e0902c',graduated:'#6b7280',enrolled:'#2fa36a',pending:'#6b7280',registration_open:'#2d5a8c',in_progress:'#2fa36a',completed:'#9aa1ab',cancelled:'#b45043'};
 const STATUS_LABEL={active:'启用',inactive:'停用',available:'可用',enabled:'开启',disabled:'关闭',resigned:'离职',withdrawn:'退学',suspended:'休学',graduated:'已毕业',enrolled:'在读',pending:'待开课',registration_open:'选课中',in_progress:'进行中',completed:'已结课',cancelled:'已撤销'};
 const ROLE_COLOR={admin:'#b45043',teacher:'#2d5a8c',student:'#2fa36a'};
@@ -25,14 +23,12 @@ const EFF_LABEL={ongoing:'进行中',not_started:'未开始',ended:'已结束',d
 const EFF_COLOR={ongoing:'#2fa36a',not_started:'#e0902c',ended:'#b45043',disabled:'#9aa1ab',enabled:'#2fa36a'};
 function effChip(v){return v?chip(EFF_LABEL[v]||v,EFF_COLOR[v]||'#9aa1ab'):esc('—')}
 function rChip(v){return v?chip(ROLE_LABEL[v]||v,ROLE_COLOR[v]||'#9aa1ab'):esc('—')}
-function tChip(v){return v?chip(TYPE_LABEL[v]||v,TYPE_COLOR[v]||'#9aa1ab'):esc('—')}
 
 const EXAM_TYPE_LABEL={final:'期末考试',midterm:'期中考试',makeup:'补考',other:'其他考试'};
 const EXAM_TYPE_COLOR={final:'#b45043',midterm:'#2d5a8c',makeup:'#e0902c',other:'#6b7280'};
 function eChip(v){return v?chip(EXAM_TYPE_LABEL[v]||v,EXAM_TYPE_COLOR[v]||'#9aa1ab'):esc('—')}
 
 const GENDER_OPTS=[{v:'male',label:'男'},{v:'female',label:'女'}];
-const TYPE_OPTS=Object.keys(TYPE_LABEL).map(v=>({v,label:TYPE_LABEL[v]}));
 const CSTATUS_OPTS=[{v:'active',label:'启用'},{v:'inactive',label:'停用'}];
 const CAT_OPTS=[{v:'专业必修',label:'专业必修'},{v:'专业选修',label:'专业选修'},{v:'通识必修',label:'通识必修'},{v:'通识选修',label:'通识选修'}];
 const RSTATUS_OPTS=[{v:'available',label:'可用'},{v:'inactive',label:'停用'}];
@@ -50,7 +46,6 @@ const MODULES={
     columns:[
       {label:'课程',html:r=>`<b>${esc(r.name)}</b><small>${esc(r.courseNo)}</small>`},
       {label:'类别',html:r=>esc(r.courseCategory||'—')},
-      {label:'类型',html:r=>tChip(r.courseType)},
       {label:'学分',html:r=>esc(r.credits)},
       {label:'学时',html:r=>esc(r.hours)},
       {label:'专业',html:r=>esc(r.majorName?`${r.majorName}`:'—（公共课）')},
@@ -63,7 +58,6 @@ const MODULES={
       {name:'credits',label:'学分',type:'number',step:'0.1',min:'0',required:true},
       {name:'hours',label:'总学时',type:'number',min:'1',required:true},
       {name:'courseCategory',label:'课程类别',type:'select',options:CAT_OPTS,required:true},
-      {name:'courseType',label:'课程类型',type:'select',options:TYPE_OPTS,def:'theory'},
       {name:'majorId',label:'所属专业',type:'select',optionsRef:'majors',allowEmpty:true,emptyLabel:'— 公共课（不归属专业） —'},
       {name:'courseStatus',label:'状态',type:'select',options:CSTATUS_OPTS,show:'edit'}
     ]},

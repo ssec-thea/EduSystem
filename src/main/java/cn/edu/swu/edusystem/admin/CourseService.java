@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CourseService {
     @PersistenceContext private EntityManager em;
-    private static final Set<String> TYPES = Set.of("theory", "lab", "pe", "politics", "elective");
     private static final Set<String> STATUS = Set.of("active", "inactive");
     /** 课程类别固定枚举：专业必修、专业选修、通识必修、通识选修。 */
     private static final Set<String> CATEGORIES = Set.of("专业必修", "专业选修", "通识必修", "通识选修");
@@ -26,7 +25,7 @@ public class CourseService {
         String where = " WHERE 1=1" + (keyword == null || keyword.isBlank() ? ""
                 : " AND (c.course_no LIKE CONCAT('%',:kw,'%') OR c.course_name LIKE CONCAT('%',:kw,'%'))");
         String from = " FROM courses c LEFT JOIN majors m ON m.major_id=c.major_id" + where;
-        String select = "SELECT c.course_id,c.course_no,c.course_name,c.credits,c.total_hours,c.course_category,c.course_type,"
+        String select = "SELECT c.course_id,c.course_no,c.course_name,c.credits,c.total_hours,c.course_category,"
                 + "c.major_id,m.major_no,m.major_name,c.course_status,DATE_FORMAT(c.created_at,'%Y-%m-%d %H:%i:%s')"
                 + from + " ORDER BY c.course_id DESC LIMIT :lim OFFSET :off";
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
@@ -45,12 +44,11 @@ public class CourseService {
             m.put("credits", a[3]);
             m.put("hours", a[4]);
             m.put("courseCategory", a[5]);
-            m.put("courseType", a[6]);
-            m.put("majorId", a[7]);
-            m.put("majorNo", a[8]);
-            m.put("majorName", a[9]);
-            m.put("courseStatus", a[10]);
-            m.put("createdAt", a[11]);
+            m.put("majorId", a[6]);
+            m.put("majorNo", a[7]);
+            m.put("majorName", a[8]);
+            m.put("courseStatus", a[9]);
+            m.put("createdAt", a[10]);
             items.add(m);
         }
         return AdminSupport.paged(items, page, size, ((Number) cq.getSingleResult()).longValue());
@@ -58,11 +56,7 @@ public class CourseService {
 
     @Transactional
     public Map<String, Object> create(String courseNo, String name, BigDecimal credits, Integer hours,
-                                      String courseCategory, String courseType, Long majorId) {
-        if (courseType == null || courseType.isBlank()) courseType = "theory";
-        if (!TYPES.contains(courseType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类型无效");
-        }
+                                      String courseCategory, Long majorId) {
         if (courseCategory == null || !CATEGORIES.contains(courseCategory)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类别无效，只能为专业必修、专业选修、通识必修、通识选修");
         }
@@ -71,11 +65,11 @@ public class CourseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "专业不存在");
         }
         try {
-            em.createNativeQuery("INSERT INTO courses(course_no,course_name,credits,total_hours,course_category,course_type,major_id)"
-                    + " VALUES(?1,?2,?3,?4,?5,?6,?7)")
+            em.createNativeQuery("INSERT INTO courses(course_no,course_name,credits,total_hours,course_category,major_id)"
+                    + " VALUES(?1,?2,?3,?4,?5,?6)")
                     .setParameter(1, courseNo).setParameter(2, name).setParameter(3, credits)
-                    .setParameter(4, hours).setParameter(5, courseCategory).setParameter(6, courseType)
-                    .setParameter(7, majorId).executeUpdate();
+                    .setParameter(4, hours).setParameter(5, courseCategory)
+                    .setParameter(6, majorId).executeUpdate();
         } catch (Exception e) {
             AdminSupport.rethrowDb(e, "课程编号已存在");
         }
@@ -89,12 +83,9 @@ public class CourseService {
 
     @Transactional
     public Map<String, Object> update(long id, String name, BigDecimal credits, Integer hours,
-                                      String courseCategory, String courseType, Long majorId, String courseStatus) {
+                                      String courseCategory, Long majorId, String courseStatus) {
         if (!AdminSupport.exists(em, "SELECT 1 FROM courses WHERE course_id=?1", id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "课程不存在");
-        }
-        if (courseType != null && !courseType.isBlank() && !TYPES.contains(courseType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类型无效");
         }
         if (courseStatus != null && !courseStatus.isBlank() && !STATUS.contains(courseStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程状态无效");
@@ -112,7 +103,6 @@ public class CourseService {
         if (credits != null) { sets.add("credits=?"); params.add(credits); }
         if (hours != null) { sets.add("total_hours=?"); params.add(hours); }
         if (courseCategory != null && !courseCategory.isBlank()) { sets.add("course_category=?"); params.add(courseCategory); }
-        if (courseType != null && !courseType.isBlank()) { sets.add("course_type=?"); params.add(courseType); }
         if (majorId != null) { sets.add("major_id=?"); params.add(majorId); }
         if (courseStatus != null && !courseStatus.isBlank()) { sets.add("course_status=?"); params.add(courseStatus); }
         if (sets.isEmpty()) {

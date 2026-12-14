@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -26,11 +25,10 @@ public class AdminCourseController {
             @NotNull @DecimalMin("0.0") @DecimalMax("99.9") BigDecimal credits,
             @NotNull @Min(1) @Max(65535) Integer hours,
             @NotBlank @Size(max = 30) String courseCategory,
-            @Pattern(regexp = "theory|lab|pe|politics|elective") String courseType,
             @Min(1) Long majorId) {}
 
     public record UpdateBody(String name, BigDecimal credits, Integer hours, String courseCategory,
-                             String courseType, Long majorId, String courseStatus) {}
+                             Long majorId, String courseStatus) {}
 
     @GetMapping
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
@@ -42,13 +40,13 @@ public class AdminCourseController {
     @PostMapping
     public ApiResponse<?> create(@Valid @RequestBody CreateBody body) {
         return ApiResponse.ok(svc.create(body.courseNo(), body.name(), body.credits(), body.hours(),
-                body.courseCategory(), body.courseType(), body.majorId()));
+                body.courseCategory(), body.majorId()));
     }
 
     @PutMapping("/{courseId}")
     public ApiResponse<?> update(@PathVariable @Positive Long courseId, @RequestBody UpdateBody body) {
         return ApiResponse.ok(svc.update(courseId, body.name(), body.credits(), body.hours(),
-                body.courseCategory(), body.courseType(), body.majorId(), body.courseStatus()));
+                body.courseCategory(), body.majorId(), body.courseStatus()));
     }
 
     @DeleteMapping("/{courseId}")
