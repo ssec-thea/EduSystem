@@ -5,8 +5,8 @@ let classesPage=1,rosterPage=1,examPage=1,currentView='classes',currentClass=nul
 let scheduleWeek=null,termMeta={academicYear:'2026-2027',term:1,currentWeek:1};
 const PERIOD_TIMES=['08:00-08:45','08:55-09:40','10:00-10:45','10:55-11:40','12:10-12:55','13:05-13:50','14:00-14:45','14:55-15:40','15:50-16:35','16:55-17:40','17:50-18:35','19:20-20:05','20:15-21:00','21:10-21:55'];
 const STATUS_TEXT={pending:'待审核',registration_open:'选课中',in_progress:'进行中',completed:'已结课',cancelled:'已取消'};
-const COURSE_TYPES={theory:['理论课','type-theory'],lab:['实验课','type-lab'],pe:['体育课','type-pe'],politics:['思政课','type-politics'],elective:['选修/实践','type-elective']};
-function courseType(v){const t=COURSE_TYPES[v]||COURSE_TYPES.theory;return{label:t[0],cls:t[1]}}
+const COURSE_CATS={'专业必修':['专业必修','type-theory'],'专业选修':['专业选修','type-lab'],'通识必修':['通识必修','type-politics'],'通识选修':['通识选修','type-elective']};
+function courseCat(v){const t=COURSE_CATS[v];return t?{label:t[0],cls:t[1]}:{label:v||'课程',cls:'type-theory'}}
 
 if(!token)location.replace('/');
 
@@ -208,7 +208,7 @@ function renderTimetable(items,currentWeek){
     const cell=occupied[i][d];
     if(cell===false)return '';
     if(!cell)return '<td></td>';
-    const c=cell.course,t=courseType(c.courseType);
+    const c=cell.course,t=courseCat(c.courseCategory);
     return '<td rowspan="'+cell.rowspan+'" class="schedule-cell '+t.cls+'"><span class="type-badge">'+esc(t.label)+'</span><b>'+esc(c.courseName)+'</b><small>'+esc(c.teachingClassNo)+' · '+esc(c.classroom)+'</small><small>'+esc(c.weeksText)+'</small><small>'+esc(c.startTime)+'-'+esc(c.endTime)+' · '+esc(num(c.credits))+' 学分</small></td>';
   }).join('')+'</tr>').join('');
   $('#schedule-empty').classList.toggle('hidden',items.length>0);
