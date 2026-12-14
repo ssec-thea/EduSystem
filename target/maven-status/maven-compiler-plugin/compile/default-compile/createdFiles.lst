@@ -18,6 +18,7 @@ cn\edu\swu\edusystem\EduSystemApplication.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController$UpdateBody.class
 cn\edu\swu\edusystem\common\ApiExceptionHandler.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController$InvigilatorBody.class
+cn\edu\swu\edusystem\admin\TeachingClassService$CourseMeta.class
 cn\edu\swu\edusystem\admin\SelectionSettingScheduler.class
 cn\edu\swu\edusystem\admin\AdminExamScheduleController.class
 cn\edu\swu\edusystem\admin\AdminUserController$CreateBody.class
