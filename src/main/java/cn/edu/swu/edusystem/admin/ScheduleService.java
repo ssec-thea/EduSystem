@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ScheduleService {
     @PersistenceContext private EntityManager em;
     private static final Set<String> SCHEDULABLE_STATUS = Set.of("pending", "registration_open", "in_progress");
+    private static final Set<String> REQUIRED_CATEGORIES = Set.of("专业必修", "通识必修");
     private static final String SELECT = "SELECT cs.class_schedule_id,cs.teaching_class_id,tc.teaching_class_no,"
             + "c.course_no,c.course_name,tc.academic_year,tc.term,cs.classroom_id,r.classroom_no,r.building,r.capacity,"
             + "cs.weekday,cs.start_period,cs.end_period,cs.start_week,cs.end_week,"
@@ -224,8 +225,9 @@ public class ScheduleService {
     }
 
     private ClassContext requireSchedulableClass(long classId) {
-        List<?> rows = em.createNativeQuery("SELECT academic_year,term,max_students,class_status FROM teaching_classes"
-                + " WHERE teaching_class_id=?1").setParameter(1, classId).getResultList();
+        List<?> rows = em.createNativeQuery("SELECT tc.academic_year,tc.term,tc.max_students,tc.class_status,c.course_category"
+                + " FROM teaching_classes tc JOIN courses c ON c.course_id=tc.course_id"
+                + " WHERE tc.teaching_class_id=?1").setParameter(1, classId).getResultList();
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "教学班不存在");
         }
@@ -236,7 +238,8 @@ public class ScheduleService {
         if (!AdminSupport.exists(em, "SELECT 1 FROM teaching_assignments WHERE teaching_class_id=?1", classId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "请先为教学班安排任课教师后再排课");
         }
-        return new ClassContext((String) row[0], ((Number) row[1]).intValue(), ((Number) row[2]).intValue());
+        return new ClassContext((String) row[0], ((Number) row[1]).intValue(), ((Number) row[2]).intValue(),
+                REQUIRED_CATEGORIES.contains((String) row[4]));
     }
 
     private void requireAvailableClassroom(long classroomId, int requiredCapacity) {
@@ -268,6 +271,10 @@ public class ScheduleService {
                 excludeId, "teacher")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "任课教师在所选周次和节次已有其他排课");
         }
+        if (teachingClass.required() && studentConflict(classId, teachingClass, weekday, startPeriod, endPeriod,
+                startWeek, endWeek, excludeId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "必修课学生在所选周次和节次已有其他排课");
+        }
     }
 
     /** 单条 SQL 覆盖教学班、教室、任课教师三类占用，用模式开关控制生效条件，避免动态拼接导致参数缺失。 */
@@ -297,5 +304,26 @@ public class ScheduleService {
                 .getResultList().isEmpty();
     }
 
-    private record ClassContext(String academicYear, int semester, int capacity) {}
+    private boolean studentConflict(long classId, ClassContext teachingClass, int weekday, int startPeriod,
+                                    int endPeriod, int startWeek, int endWeek, Long excludeId) {
+        String sql = "SELECT 1 FROM enrollments current_e"
+                + " JOIN enrollments other_e ON other_e.student_id=current_e.student_id"
+                + " AND other_e.teaching_class_id<>:classId"
+                + " JOIN teaching_classes other_tc ON other_tc.teaching_class_id=other_e.teaching_class_id"
+                + " AND other_tc.academic_year=:year AND other_tc.term=:term"
+                + " JOIN class_schedules other_cs ON other_cs.teaching_class_id=other_e.teaching_class_id"
+                + " AND other_cs.weekday=:weekday"
+                + " AND other_cs.start_week<=:endWeek AND other_cs.end_week>=:startWeek"
+                + " AND other_cs.start_period<=:endPeriod AND other_cs.end_period>=:startPeriod"
+                + " AND (:excludeId=0 OR other_cs.class_schedule_id<>:excludeId)"
+                + " WHERE current_e.teaching_class_id=:classId LIMIT 1";
+        return !em.createNativeQuery(sql).setParameter("classId", classId)
+                .setParameter("year", teachingClass.academicYear()).setParameter("term", teachingClass.semester())
+                .setParameter("weekday", weekday).setParameter("startPeriod", startPeriod)
+                .setParameter("endPeriod", endPeriod).setParameter("startWeek", startWeek)
+                .setParameter("endWeek", endWeek).setParameter("excludeId", excludeId == null ? 0 : excludeId)
+                .getResultList().isEmpty();
+    }
+
+    private record ClassContext(String academicYear, int semester, int capacity, boolean required) {}
 }
