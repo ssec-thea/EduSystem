@@ -74,7 +74,12 @@ public class ClassroomService {
         if ("inactive".equals(classroomStatus) && isInUse(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "教室仍被排课或考试安排使用，无法停用");
         }
-        if (capacity != null) validateCapacity(capacity);
+        if (capacity != null) {
+            validateCapacity(capacity);
+            if (isInUse(id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "教室已被排课或考试安排使用，无法修改容量");
+            }
+        }
         List<String> sets = new ArrayList<>();
         List<Object> params = new ArrayList<>();
         if (classroomNo != null && !classroomNo.isBlank()) { sets.add("classroom_no=?"); params.add(classroomNo); }
