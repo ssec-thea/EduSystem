@@ -143,6 +143,17 @@ public class ScheduleService {
 
     @Transactional
     public Map<String, Object> delete(long id) {
+        List<?> info = em.createNativeQuery("SELECT cs.teaching_class_id,tc.class_status,(SELECT COUNT(*) FROM class_schedules x WHERE x.teaching_class_id=tc.teaching_class_id) FROM class_schedules cs JOIN teaching_classes tc ON tc.teaching_class_id=cs.teaching_class_id WHERE cs.class_schedule_id=?1")
+                .setParameter(1, id).getResultList();
+        if (info.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "排课记录不存在");
+        }
+        Object[] a = (Object[]) info.get(0);
+        String classStatus = (String) a[1];
+        long total = ((Number) a[2]).longValue();
+        if (total <= 1 && !"pending".equals(classStatus) && !"cancelled".equals(classStatus)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请先将教学班改为待开课或撤销后再删除最后一条排课");
+        }
         int changed = em.createNativeQuery("DELETE FROM class_schedules WHERE class_schedule_id=?1")
                 .setParameter(1, id).executeUpdate();
         if (changed == 0) {
@@ -221,6 +232,9 @@ public class ScheduleService {
         Object[] row = (Object[]) rows.get(0);
         if (!SCHEDULABLE_STATUS.contains((String) row[3])) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "已结课或已撤销的教学班不能排课");
+        }
+        if (!AdminSupport.exists(em, "SELECT 1 FROM teaching_assignments WHERE teaching_class_id=?1", classId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请先为教学班安排任课教师后再排课");
         }
         return new ClassContext((String) row[0], ((Number) row[1]).intValue(), ((Number) row[2]).intValue());
     }

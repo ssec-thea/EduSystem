@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Size;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @Validated
 @RequestMapping("/admin/teaching-classes")
@@ -30,7 +32,8 @@ public class AdminTeachingClassController {
             @Min(1) @Max(65535) Integer capacity,
             @Positive Long adminMajorId,
             @Min(2000) @Max(2100) Integer adminEnrollmentYear,
-            @Size(max = 30) String adminClassName) {}
+            @Size(max = 30) String adminClassName,
+            List<@Positive Long> teacherIds) {}
 
     public record UpdateBody(
             @Positive Long courseId,
@@ -54,7 +57,8 @@ public class AdminTeachingClassController {
     @PostMapping
     public ApiResponse<?> create(@Valid @RequestBody CreateBody body) {
         return ApiResponse.ok(svc.create(body.courseId(), body.teachingClassNo(), body.academicYear(),
-                body.semester(), body.capacity(), body.adminMajorId(), body.adminEnrollmentYear(), body.adminClassName()));
+                body.semester(), body.capacity(), body.adminMajorId(), body.adminEnrollmentYear(),
+                body.adminClassName(), body.teacherIds()));
     }
 
     @PutMapping("/{teachingClassId}")

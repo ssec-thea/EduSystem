@@ -38,7 +38,7 @@ function switchView(view){
   $('#profile-panel').classList.toggle('hidden',view!=='profile');
   $('#type-legend').classList.toggle('hidden',view!=='schedule');
   if(view==='classes')loadClasses();
-  if(view==='schedule'){const f=$('#schedule-filters');if(!f.academicYear.value)f.academicYear.value=termMeta.academicYear;if(!f.semester.value)f.semester.value=String(termMeta.term);loadSchedule()}
+  if(view==='schedule'){loadSchedule()}
   if(view==='exams')loadExams();
   if(view==='profile')loadProfile();
 }

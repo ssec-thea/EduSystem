@@ -87,7 +87,8 @@ public class TeachingClassService {
     @Transactional
     public Map<String, Object> create(long courseId, String teachingClassNo, String academicYear,
                                       int semester, Integer capacity,
-                                      Long adminMajorId, Integer adminEnrollmentYear, String adminClassName) {
+                                      Long adminMajorId, Integer adminEnrollmentYear, String adminClassName,
+                                      List<Long> teacherIds) {
         CourseMeta meta = courseMeta(courseId);
         boolean required = REQUIRED_CATEGORIES.contains(meta.category());
         if (required) {
@@ -114,6 +115,7 @@ public class TeachingClassService {
                 em.createNativeQuery("INSERT INTO enrollments(student_id,teaching_class_id) VALUES(?1,?2)")
                         .setParameter(1, sid).setParameter(2, id).executeUpdate();
             }
+            applyTeachers(id, teacherIds);
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("teachingClassId", id);
             result.put("teachingClassNo", teachingClassNo);
@@ -127,12 +129,57 @@ public class TeachingClassService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "选修课教学班需设置容量");
         }
         long id = insertTeachingClass(teachingClassNo, courseId, academicYear, semester, capacity, null, null, null);
+        applyTeachers(id, teacherIds);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("teachingClassId", id);
         result.put("teachingClassNo", teachingClassNo);
         result.put("courseId", courseId);
         result.put("status", "pending");
         return result;
+    }
+
+    private void applyTeachers(long classId, List<Long> teacherIds) {
+        if (teacherIds == null || teacherIds.isEmpty()) {
+            return;
+        }
+        java.util.LinkedHashSet<Long> unique = new java.util.LinkedHashSet<>();
+        for (Long t : teacherIds) {
+            if (t != null) {
+                unique.add(t);
+            }
+        }
+        for (Long tid : unique) {
+            assignTeacherInternal(classId, tid);
+        }
+    }
+
+    private void assignTeacherInternal(long classId, long employeeId) {
+        List<?> teacher = em.createNativeQuery("SELECT employment_status FROM employees WHERE employee_id=?1")
+                .setParameter(1, employeeId).getResultList();
+        if (teacher.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "教师档案不存在");
+        }
+        if (!"active".equals(teacher.get(0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "离职教师不能分配任课");
+        }
+        List<?> account = em.createNativeQuery("SELECT account_status FROM users WHERE employee_id=?1 AND role='teacher'")
+                .setParameter(1, employeeId).getResultList();
+        if (account.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师尚未创建登录账号，不能分配任课");
+        }
+        if (!"active".equals(account.get(0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师账号已停用，不能分配任课");
+        }
+        if (AdminSupport.exists(em, "SELECT 1 FROM teaching_assignments WHERE teaching_class_id=?1 AND employee_id=?2",
+                classId, employeeId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教师已分配到此教学班");
+        }
+        try {
+            em.createNativeQuery("INSERT INTO teaching_assignments(employee_id,teaching_class_id) VALUES(?1,?2)")
+                    .setParameter(1, employeeId).setParameter(2, classId).executeUpdate();
+        } catch (Exception e) {
+            AdminSupport.rethrowDb(e, "该教师已分配到此教学班");
+        }
     }
 
     private long insertTeachingClass(String teachingClassNo, long courseId, String academicYear, int semester,
@@ -191,6 +238,14 @@ public class TeachingClassService {
         Object[] current = (Object[]) rows.get(0);
         if (status != null && !STATUS.contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "教学班状态无效");
+        }
+        // 未分配教师的教学班只能保持待开课（撤销除外）
+        if (status != null && !"pending".equals(status) && !"cancelled".equals(status) && !hasTeacher(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "未分配教师的教学班只能为待开课状态");
+        }
+        // 未排课的教学班只能为待开课或已撤销
+        if (status != null && !"pending".equals(status) && !"cancelled".equals(status) && !hasSchedule(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该教学班未排课");
         }
         if (teachingClassNo != null && teachingClassNo.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "教学班编号不能为空");
@@ -340,13 +395,27 @@ public class TeachingClassService {
 
     @Transactional
     public Map<String, Object> unassign(long classId, long employeeId) {
-        requireClass(classId);
+        String status = requireClass(classId);
+        long teacherCount = ((Number) em.createNativeQuery(
+                "SELECT COUNT(*) FROM teaching_assignments WHERE teaching_class_id=?1")
+                .setParameter(1, classId).getSingleResult()).longValue();
+        if (teacherCount <= 1 && !"pending".equals(status) && !"cancelled".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请先将教学班改为待开课，再移除最后一名教师");
+        }
         int changed = em.createNativeQuery("DELETE FROM teaching_assignments WHERE teaching_class_id=?1 AND employee_id=?2")
                 .setParameter(1, classId).setParameter(2, employeeId).executeUpdate();
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "任课关系不存在");
         }
         return Map.of("deleted", true, "id", employeeId);
+    }
+
+    private boolean hasTeacher(long classId) {
+        return AdminSupport.exists(em, "SELECT 1 FROM teaching_assignments WHERE teaching_class_id=?1", classId);
+    }
+
+    private boolean hasSchedule(long classId) {
+        return AdminSupport.exists(em, "SELECT 1 FROM class_schedules WHERE teaching_class_id=?1", classId);
     }
 
     private String requireClass(long classId) {

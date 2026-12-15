@@ -123,6 +123,10 @@ public class CourseService {
         if (courseStatus != null && !courseStatus.isBlank() && !STATUS.contains(courseStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程状态无效");
         }
+        if ("inactive".equals(courseStatus) && AdminSupport.exists(em,
+                "SELECT 1 FROM teaching_classes WHERE course_id=?1 AND class_status<>'cancelled'", id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "课程存在未撤销的教学班，无法停用");
+        }
         if (courseCategory != null && !courseCategory.isBlank() && !CATEGORIES.contains(courseCategory)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "课程类别无效，只能为专业必修、专业选修、通识必修、通识选修");
         }

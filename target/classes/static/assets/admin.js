@@ -285,6 +285,7 @@ function openTeachingClassCreate(){
   $('#form-message').textContent='';
   $('#form-submit').textContent='保存';$('#form-submit').disabled=false;$('#form-submit').style.display='';
   const courseOpts=refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）${c.courseStatus==='active'?'':' · 已停用'}</option>`).join('');
+  const teacherChecks=refs.teachers.filter(t=>t.employmentStatus==='active'&&t.accountStatus==='active').map(t=>`<label style="display:flex;align-items:center;gap:6px;font-weight:400;text-align:left"><input type="checkbox" name="tcTeacher" value="${t.employeeId}" style="width:16px;height:16px;flex:0 0 auto"><span>${esc(t.name)}（${esc(t.employeeNo)}）</span></label>`).join('')||'<span class="muted">暂无可用教师（请先准备教师档案与启用账号）</span>';
   $('#form-fields').innerHTML=`
     <label>课程<select name="courseId" required>${courseOpts||'<option value="">暂无课程</option>'}</select></label>
     <label>教学班编号<input name="teachingClassNo" type="text" required maxlength="12"></label>
@@ -292,6 +293,7 @@ function openTeachingClassCreate(){
     <label>学期<select name="semester">${SEM_OPTS.map(o=>`<option value="${o.v}">${esc(o.label)}</option>`).join('')}</select></label>
     <label data-wide id="tc-admin-wrap" class="hidden">行政班<select name="adminClassKey"></select><small class="muted" id="tc-admin-hint"></small></label>
     <label data-wide id="tc-capacity-wrap">教学班容量<input name="capacity" type="number" min="1" max="65535" value="40"></label>
+    <label data-wide>任课教师（可多选，建班后自动分配）<div id="tc-teacher-box" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;max-height:170px;overflow:auto;padding:8px;border:1px solid #d5dde8;border-radius:8px">${teacherChecks}</div></label>
     <div data-wide class="notice" id="tc-hint" style="border:1px dashed #c8d2e0;border-radius:8px;padding:10px 12px;font-size:13px;color:#374151"></div>`;
   const courseSel=$('#form-fields [name="courseId"]');
   const update=()=>{
@@ -621,6 +623,8 @@ async function submitForm(){
         if(!cap||Number(cap)<1)throw Error('请填写教学班容量');
         payload.capacity=Number(cap);
       }
+      const teacherIds=[...f.querySelectorAll('[name="tcTeacher"]:checked')].map(x=>Number(x.value));
+      if(teacherIds.length)payload.teacherIds=teacherIds;
       const res=await request(MODULES.teachingClasses.api,{method:'POST',body:JSON.stringify(payload)});
       notify(required?`教学班已创建，自动入班 ${res.enrolledCount||0} 人`:'教学班已创建');
       closeForm();await loadReferenceData();loadModule('teachingClasses',pages.teachingClasses);return;
