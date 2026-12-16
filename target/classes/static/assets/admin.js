@@ -14,19 +14,19 @@ async function request(path,options={}){
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(text,error=false){const el=$('#app-message');el.textContent=text;el.classList.toggle('error',error);el.classList.add('shown');setTimeout(()=>el.classList.remove('shown'),4500)}
 function chip(text,bg,fg){return `<span class="status-badge" style="background:${bg};color:${fg||'#fff'}">${esc(text)}</span>`}
-const STATUS_COLOR={active:'#2fa36a',inactive:'#9aa1ab',available:'#2fa36a',enabled:'#2fa36a',disabled:'#b45043',resigned:'#b45043',withdrawn:'#b45043',suspended:'#e0902c',graduated:'#6b7280',enrolled:'#2fa36a',pending:'#6b7280',registration_open:'#2d5a8c',in_progress:'#2fa36a',completed:'#9aa1ab',cancelled:'#b45043'};
+const STATUS_COLOR={active:'#5cb85c',inactive:'#999',available:'#5cb85c',enabled:'#5cb85c',disabled:'#d9534f',resigned:'#d9534f',withdrawn:'#d9534f',suspended:'#f0ad4e',graduated:'#777',enrolled:'#5cb85c',pending:'#777',registration_open:'#337ab7',in_progress:'#5cb85c',completed:'#777',cancelled:'#d9534f'};
 const STATUS_LABEL={active:'启用',inactive:'停用',available:'可用',enabled:'开启',disabled:'关闭',resigned:'离职',withdrawn:'退学',suspended:'休学',graduated:'已毕业',enrolled:'在读',pending:'待开课',registration_open:'选课中',in_progress:'进行中',completed:'已结课',cancelled:'已撤销'};
-const ROLE_COLOR={admin:'#b45043',teacher:'#2d5a8c',student:'#2fa36a'};
+const ROLE_COLOR={admin:'#d9534f',teacher:'#337ab7',student:'#5cb85c'};
 const ROLE_LABEL={admin:'管理员',teacher:'教师',student:'学生'};
-function sChip(v){return v?chip(STATUS_LABEL[v]||v,STATUS_COLOR[v]||'#9aa1ab'):esc('—')}
+function sChip(v){return v?chip(STATUS_LABEL[v]||v,STATUS_COLOR[v]||'#999'):esc('—')}
 const EFF_LABEL={ongoing:'进行中',not_started:'未开始',ended:'已结束',disabled:'已关闭',enabled:'开启'};
-const EFF_COLOR={ongoing:'#2fa36a',not_started:'#e0902c',ended:'#b45043',disabled:'#9aa1ab',enabled:'#2fa36a'};
-function effChip(v){return v?chip(EFF_LABEL[v]||v,EFF_COLOR[v]||'#9aa1ab'):esc('—')}
-function rChip(v){return v?chip(ROLE_LABEL[v]||v,ROLE_COLOR[v]||'#9aa1ab'):esc('—')}
+const EFF_COLOR={ongoing:'#5cb85c',not_started:'#f0ad4e',ended:'#d9534f',disabled:'#999',enabled:'#5cb85c'};
+function effChip(v){return v?chip(EFF_LABEL[v]||v,EFF_COLOR[v]||'#999'):esc('—')}
+function rChip(v){return v?chip(ROLE_LABEL[v]||v,ROLE_COLOR[v]||'#777'):esc('—')}
 
 const EXAM_TYPE_LABEL={final:'期末考试',midterm:'期中考试',makeup:'补考',other:'其他考试'};
-const EXAM_TYPE_COLOR={final:'#b45043',midterm:'#2d5a8c',makeup:'#e0902c',other:'#6b7280'};
-function eChip(v){return v?chip(EXAM_TYPE_LABEL[v]||v,EXAM_TYPE_COLOR[v]||'#9aa1ab'):esc('—')}
+const EXAM_TYPE_COLOR={final:'#d9534f',midterm:'#337ab7',makeup:'#f0ad4e',other:'#777'};
+function eChip(v){return v?chip(EXAM_TYPE_LABEL[v]||v,EXAM_TYPE_COLOR[v]||'#777'):esc('—')}
 
 const GENDER_OPTS=[{v:'male',label:'男'},{v:'female',label:'女'}];
 const CSTATUS_OPTS=[{v:'active',label:'启用'},{v:'inactive',label:'停用'}];
@@ -79,7 +79,7 @@ const MODULES={
     columns:[
       {label:'教学班',html:r=>`<b>${esc(r.teachingClassNo)}</b><small>${esc(r.courseNo)}</small>`},
       {label:'课程',html:r=>esc(r.courseName)},
-      {label:'类型 / 行政班',html:r=>r.required?`${chip('必修','#e8f0fa','#2d5a8c')}<small>${esc(r.adminMajorName||'')} · ${esc(r.adminEnrollmentYear||'')}级 · ${esc(r.adminClassName||'')}</small>`:'<span class="muted">选修（学生自选）</span>'},
+      {label:'类型 / 行政班',html:r=>r.required?`${chip('必修','#337ab7','#fff')}<small>${esc(r.adminMajorName||'')} · ${esc(r.adminEnrollmentYear||'')}级 · ${esc(r.adminClassName||'')}</small>`:'<span class="muted">选修（学生自选）</span>'},
       {label:'学年学期',html:r=>`${esc(r.academicYear)}<small>第 ${esc(r.semester)} 学期</small>`},
       {label:'人数',html:r=>`${esc(r.enrolledCount)} / ${esc(r.capacity)}`},
       {label:'任课教师',html:r=>esc(r.teacherNames||'暂未分配')},
@@ -230,7 +230,7 @@ function actionButtons(key,r){
     const title=blockedStu?`学籍状态为${STATUS_LABEL[r.studentStatus]||r.studentStatus}，不能启用`:blockedTea?`在职状态为${STATUS_LABEL[r.employmentStatus]||r.employmentStatus}，不能启用`:'';
     return `<div class="roster-actions"><button class="mini${dis?'':' danger'}" data-toggle="${r.userId}" data-status="${dis?'active':'disabled'}" ${blocked?`disabled title="${esc(title)}"`:`title="${dis?'启用账号':'停用账号'}"`}>${dis?'启用':'停用'}</button><button class="mini" data-pwd="${r.userId}">重置密码</button></div>`;
   }
-  const edit=`<button class="mini" data-edit="${r[MODULES[key].idKey]}">编辑</button>`;
+  const edit=`<button class="mini" data-edit="${r[MODULES[key].idKey]}">修改</button>`;
   if(key==='teachingClasses'){
     const assign=`<button class="mini" data-assign="${r.teachingClassId}">任课教师</button>`;
     const del=r.classStatus==='cancelled'?'':`<button class="mini danger" data-del="${r.teachingClassId}">撤销</button>`;
@@ -293,8 +293,8 @@ function openTeachingClassCreate(){
     <label>学期<select name="semester">${SEM_OPTS.map(o=>`<option value="${o.v}">${esc(o.label)}</option>`).join('')}</select></label>
     <label data-wide id="tc-admin-wrap" class="hidden">行政班<select name="adminClassKey"></select><small class="muted" id="tc-admin-hint"></small></label>
     <label data-wide id="tc-capacity-wrap">教学班容量<input name="capacity" type="number" min="1" max="65535" value="40"></label>
-    <label data-wide>任课教师（可多选，建班后自动分配）<div id="tc-teacher-box" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;max-height:170px;overflow:auto;padding:8px;border:1px solid #d5dde8;border-radius:8px">${teacherChecks}</div></label>
-    <div data-wide class="notice" id="tc-hint" style="border:1px dashed #c8d2e0;border-radius:8px;padding:10px 12px;font-size:13px;color:#374151"></div>`;
+    <label data-wide>任课教师（可多选，建班后自动分配）<div id="tc-teacher-box" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;max-height:170px;overflow:auto;padding:8px;border:1px solid #ccc;border-radius:3px">${teacherChecks}</div></label>
+    <div data-wide class="notice" id="tc-hint" style="border:1px dashed #ddd;border-radius:3px;padding:10px 12px;font-size:13px;color:#555;background:#fafafa"></div>`;
   const courseSel=$('#form-fields [name="courseId"]');
   const update=()=>{
     const course=refs.courses.find(c=>String(c.courseId)===String(courseSel.value));
@@ -365,7 +365,7 @@ async function openForm(key,mode,row){
   if(key==='exams'&&mode==='create'){
     const box=document.createElement('div');
     box.id='exam-class-preview';
-    box.style.cssText='grid-column:1/-1;margin-top:6px;padding:10px 12px;border:1px dashed #c8d2e0;border-radius:8px;font-size:13px;line-height:1.7;color:#374151';
+    box.style.cssText='grid-column:1/-1;margin-top:6px;padding:10px 12px;border:1px dashed #ddd;border-radius:3px;font-size:13px;line-height:1.7;color:#555;background:#fafafa';
     $('#form-fields').appendChild(box);
     const update=()=>{
       const pick=n=>$(`#form-fields [name="${n}"]`)?.value.trim()||'';
@@ -375,11 +375,11 @@ async function openForm(key,mode,row){
         return;
       }
       const classes=refs.teachingClasses.filter(c=>String(c.courseId)===String(courseId)&&c.academicYear===year&&String(c.semester)===String(sem)&&c.classStatus!=='cancelled');
-      if(!classes.length){box.innerHTML='<b style="color:#b45043">该课程该学期没有可安排考试的教学班，无法创建。</b>';return}
+      if(!classes.length){box.innerHTML='<b style="color:#a94442">该课程该学期没有可安排考试的教学班，无法创建。</b>';return}
       const empty=classes.filter(c=>Number(c.enrolledCount)===0).length;
       box.innerHTML=`<b>将自动纳入 ${classes.length} 个教学班（同一考试时间）：</b>`+
-        classes.map(c=>`<div>${esc(c.teachingClassNo)} · 已选 ${esc(c.enrolledCount)} / ${esc(c.capacity)} 人${Number(c.enrolledCount)===0?' <b style="color:#b45043">无学生</b>':''}</div>`).join('')+
-        (empty?`<div style="color:#b45043;margin-top:4px">存在 ${empty} 个无学生教学班，提交将被拒绝。</div>`:'');
+        classes.map(c=>`<div>${esc(c.teachingClassNo)} · 已选 ${esc(c.enrolledCount)} / ${esc(c.capacity)} 人${Number(c.enrolledCount)===0?' <b style="color:#a94442">无学生</b>':''}</div>`).join('')+
+        (empty?`<div style="color:#a94442;margin-top:4px">存在 ${empty} 个无学生教学班，提交将被拒绝。</div>`:'');
     };
     ['courseId','academicYear','semester'].forEach(n=>{
       const el=$(`#form-fields [name="${n}"]`);
@@ -489,9 +489,9 @@ async function renderArrange(examId){
   const candidateRows=candidateList.length?candidateList.map(c=>`<div class="assignment-row"><div><b>${esc(c.studentName)}</b><small>${esc(c.studentNo)} · 座位 ${esc(c.seatNo||'—')}</small></div><button type="button" class="mini danger" data-remove-candidate="${c.enrollmentId}">移除</button></div>`).join(''):'<div class="empty">暂未分配考生</div>';
   const remaining=(enrolls||[]).filter(e=>!e.assigned).length;
   $('#form-fields').innerHTML=`
-    <div style="grid-column:1/-1;padding:10px 12px;border:1px solid #e4e8ee;border-radius:8px"><b>场次时间</b><div style="color:#6b7280;margin-top:4px">${esc(timeText)}　·　${esc(row.teachingClassNo)} · 已选 ${esc(row.enrolledCount)} 人</div></div>
+    <div style="grid-column:1/-1;padding:10px 12px;border:1px solid #ddd;border-radius:3px;background:#fafafa"><b>场次时间</b><div style="color:#777;margin-top:4px">${esc(timeText)}　·　${esc(row.teachingClassNo)} · 已选 ${esc(row.enrolledCount)} 人</div></div>
     <div style="grid-column:1/-1"><label>考场<select id="arrange-room">${roomOptions}</select></label><button type="button" class="mini" id="arrange-save-room">${row.examScheduleId?'更换考场':'安排考场'}</button></div>
-    ${extraSchedules.length?`<div style="grid-column:1/-1;padding:10px 12px;border:1px solid #e6c3be;background:#fbf3f2;border-radius:8px;color:#8a3c33">该考试存在 ${extraSchedules.length+1} 条历史考场安排（每场考试应只有 1 个考场）。<div style="margin-top:6px"><button type="button" class="mini" id="arrange-clean-schedules">保留首个考场并清理其余</button></div></div>`:''}
+    ${extraSchedules.length?`<div style="grid-column:1/-1;padding:10px 12px;border:1px solid #faebcc;background:#fcf8e3;border-radius:3px;color:#8a6d3b">该考试存在 ${extraSchedules.length+1} 条历史考场安排（每场考试应只有 1 个考场）。<div style="margin-top:6px"><button type="button" class="mini" id="arrange-clean-schedules">保留首个考场并清理其余</button></div></div>`:''}
     <div style="grid-column:1/-1"><div style="margin-bottom:6px"><b>监考教师</b></div>${invigRows}</div>
     ${row.examScheduleId?`<div style="grid-column:1/-1"><label>添加监考教师<select id="arrange-invigilator">${teacherOpts||'<option value="">暂无可分配教师</option>'}</select></label><button type="button" class="mini" id="arrange-add-invigilator" ${teacherOpts?'':'disabled'}>添加监考</button></div>`:'<div style="grid-column:1/-1" class="empty">安排考场后可分配监考</div>'}
     <div style="grid-column:1/-1"><div style="margin-bottom:6px"><b>考生座位</b>（座位随机生成）</div>${candidateRows}<div style="margin-top:8px"><button type="button" class="mini" id="arrange-assign-all" ${(!row.examScheduleId||remaining===0||extraSchedules.length)?'disabled':''}>一键分配剩余 ${remaining} 人</button></div></div>`;

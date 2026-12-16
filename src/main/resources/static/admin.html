@@ -1,19 +1,19 @@
-﻿<!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>教务系统 · 管理后台</title><link rel="stylesheet" href="/assets/app.css?v=ui-13"><style>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>教务系统 · 管理后台</title><link rel="stylesheet" href="/assets/app.css?v=ui-30"><style>
 #form-modal .modal-card{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow-y:auto}
 #form-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
 #form-fields label{margin:10px 0}
 #form-fields label[data-wide]{grid-column:1 / -1}
-#assignment-list{grid-column:1 / -1;display:grid;gap:8px;margin-top:8px}.assignment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e4e8ee;border-radius:8px}.assignment-row small{display:block;color:#6b7280;margin-top:3px}
+#assignment-list{grid-column:1 / -1;display:grid;gap:8px;margin-top:8px}
 #form-fields .form-multiselect{grid-column:1 / -1;margin:10px 0}
-#form-fields .ms-title{font-weight:600;margin-bottom:6px;font-size:13px;color:#4b5c52}
-#form-fields .ms-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;max-height:190px;overflow:auto;border:1px solid #e4e8ee;border-radius:8px;padding:10px 14px}
-#form-fields .ms-item{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;font-weight:500;color:#374151;cursor:pointer}
-#form-fields .ms-item input[type=checkbox]{display:inline-block;width:16px;height:16px;min-width:16px;margin:0;padding:0;border-radius:4px;accent-color:#337ab7;flex:0 0 auto}
+#form-fields .ms-title{font-weight:600;margin-bottom:6px;font-size:13px;color:#555}
+#form-fields .ms-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;max-height:190px;overflow:auto;border:1px solid #ccc;border-radius:3px;padding:10px 14px}
+#form-fields .ms-item{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;font-weight:400;color:#333;cursor:pointer}
+#form-fields .ms-item input[type=checkbox]{display:inline-block;width:16px;height:16px;min-width:16px;margin:0;padding:0;border-radius:3px;accent-color:#337ab7;flex:0 0 auto}
 #form-fields .ms-item span{flex:1;text-align:left;line-height:1.35}
 @media(max-width:520px){#form-fields{grid-template-columns:1fr}#form-fields .ms-list{grid-template-columns:1fr}}
 </style></head>
-<body class="workspace-page"><header><a class="brand" href="/">SWU <b>教务管理系统</b></a><div class="head-actions"><span id="user" class="muted"></span><span id="role-chip" class="role-chip admin hidden"><b id="role-name"></b></span><button id="logout" class="ghost hidden">退出</button></div></header>
+<body class="workspace-page"><header><a class="brand" href="/">SWU <b>教务管理系统</b></a><div class="head-actions"><span id="user" class="user-box"></span><span id="role-chip" class="role-chip admin hidden"><b id="role-name"></b></span><button id="logout" class="ghost hidden">退出</button></div></header>
 <main><section id="app-view" class="hidden"><div class="student-layout"><aside class="side-menu"><div class="side-title">基础资料</div><button class="side-link active" data-module="courses">课程管理</button><button class="side-link" data-module="classrooms">教室管理</button><button class="side-link" data-module="teachers">教师档案</button><button class="side-link" data-module="students">学生档案</button><button class="side-link" data-module="users">用户账号</button><button class="side-link" data-module="settings">选课设置</button><div class="side-title">教学配置</div><button class="side-link" data-module="teachingClasses">教学班管理</button><button class="side-link" data-module="schedules">排课管理</button><div class="side-title">考务管理</div><button class="side-link" data-module="exams">考试管理</button><button class="side-link" id="side-logout">退出系统</button></aside><div class="student-content"><div id="app-message" class="notice"></div>
 
 <section id="courses-panel" class="panel"><div class="panel-head"><h2>课程管理</h2><div class="head-tools"><form class="search-bar" data-filter="courses"><input name="keyword" placeholder="请输入课程名"><button class="search-btn">搜索</button></form><button type="button" class="primary" data-add="courses">+ 新建课程</button></div></div><div class="table-wrap"><table><thead id="courses-head"></thead><tbody id="courses-body"></tbody></table></div><div id="courses-empty" class="empty hidden">暂无课程</div><div class="pager"><button class="ghost" data-prev="courses">上一页</button><span data-pageinfo="courses">第 1 页</span><button class="ghost" data-next="courses">下一页</button></div></section>
@@ -26,7 +26,7 @@
 
 <section id="users-panel" class="panel hidden"><div class="panel-head"><h2>用户账号</h2><div class="head-tools"><form class="search-bar" data-filter="users"><input name="keyword" placeholder="请输入用户名或姓名"><button class="search-btn">搜索</button></form><button type="button" class="primary" data-add="users">+ 新建账号</button></div></div><div class="table-wrap"><table><thead id="users-head"></thead><tbody id="users-body"></tbody></table></div><div id="users-empty" class="empty hidden">暂无用户账号</div><div class="pager"><button class="ghost" data-prev="users">上一页</button><span data-pageinfo="users">第 1 页</span><button class="ghost" data-next="users">下一页</button></div></section>
 
-<section id="settings-panel" class="panel hidden"><div class="panel-head"><h2>选课设置</h2><div class="head-tools"><form data-filter="settings" style="margin:0"><button class="search-btn" style="border-radius:6px">刷新</button></form><button type="button" class="primary" data-add="settings">+ 新增选课设置</button></div></div><div class="table-wrap"><table><thead id="settings-head"></thead><tbody id="settings-body"></tbody></table></div><div id="settings-empty" class="empty hidden">暂无选课设置</div><div class="pager"><button class="ghost" data-prev="settings">上一页</button><span data-pageinfo="settings">第 1 页</span><button class="ghost" data-next="settings">下一页</button></div></section>
+<section id="settings-panel" class="panel hidden"><div class="panel-head"><h2>选课设置</h2><div class="head-tools"><form data-filter="settings" style="margin:0"><button type="submit" class="ghost">刷新</button></form><button type="button" class="primary" data-add="settings">+ 新增选课设置</button></div></div><div class="table-wrap"><table><thead id="settings-head"></thead><tbody id="settings-body"></tbody></table></div><div id="settings-empty" class="empty hidden">暂无选课设置</div><div class="pager"><button class="ghost" data-prev="settings">上一页</button><span data-pageinfo="settings">第 1 页</span><button class="ghost" data-next="settings">下一页</button></div></section>
 
 <section id="teachingClasses-panel" class="panel hidden"><div class="panel-head"><h2>教学班管理</h2><div class="head-tools"><form class="search-bar" data-filter="teachingClasses"><input name="keyword" placeholder="请输入课程名或教学班号"><button class="search-btn">搜索</button></form><button type="button" class="primary" data-add="teachingClasses">+ 新建教学班</button></div></div><div class="table-wrap"><table><thead id="teachingClasses-head"></thead><tbody id="teachingClasses-body"></tbody></table></div><div id="teachingClasses-empty" class="empty hidden">暂无教学班</div><div class="pager"><button class="ghost" data-prev="teachingClasses">上一页</button><span data-pageinfo="teachingClasses">第 1 页</span><button class="ghost" data-next="teachingClasses">下一页</button></div></section>
 
@@ -37,4 +37,4 @@
 </div></div></section>
 
 <div id="form-modal" class="modal hidden"><form id="form-card" class="modal-card"><h3 id="form-title">新建</h3><div id="form-fields"></div><div class="notice" id="form-message"></div><div class="modal-actions"><button type="button" id="form-cancel" class="ghost">取消</button><button class="primary" id="form-submit" style="width:auto;margin:0">保存</button></div></form></div>
-</main><footer>教务管理系统 <span>·</span> Admin console</footer><script src="/assets/admin.js?v=ui-20"></script></body></html>
+</main><footer>教务管理系统 <span>·</span> Admin console</footer><script src="/assets/admin.js?v=ui-30"></script></body></html>

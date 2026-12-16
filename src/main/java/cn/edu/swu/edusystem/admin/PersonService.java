@@ -234,6 +234,14 @@ public class PersonService {
                         + " AND class_status IN ('pending','registration_open','in_progress')")
                 .setParameter(1, majorId).setParameter(2, enrollmentYear).setParameter(3, className)
                 .getResultList();
+        if (rows.isEmpty()) {
+            // 档案专业与行政班不一致时，行政班才是教学班的开设单位，退回按年级 + 行政班匹配
+            rows = em.createNativeQuery("SELECT teaching_class_id FROM teaching_classes"
+                            + " WHERE admin_enrollment_year=?1 AND admin_class_name=?2"
+                            + " AND class_status IN ('pending','registration_open','in_progress')")
+                    .setParameter(1, enrollmentYear).setParameter(2, className)
+                    .getResultList();
+        }
         for (Object o : rows) {
             long tcId = ((Number) o).longValue();
             if (AdminSupport.exists(em, "SELECT 1 FROM enrollments WHERE student_id=?1 AND teaching_class_id=?2",
