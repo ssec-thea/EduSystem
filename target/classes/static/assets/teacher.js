@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const tokenKey='edusystem.token';
 let token=sessionStorage.getItem(tokenKey);
-let classesPage=1,rosterPage=1,examPage=1,currentView='classes',currentClass=null,editingClass=null;
+let classesPage=1,rosterPage=1,examPage=1,currentView='home',currentClass=null,editingClass=null,homeProfile=null;
 let rosterItems=[];
 let scheduleWeek=null,termMeta={academicYear:'2026-2027',term:1,currentWeek:1};
 const PERIOD_TIMES=['08:00-08:45','08:55-09:40','10:00-10:45','10:55-11:40','12:10-12:55','13:05-13:50','14:00-14:45','14:55-15:40','15:50-16:35','16:55-17:40','17:50-18:35','19:20-20:05','20:15-21:00','21:10-21:55'];
@@ -32,16 +32,16 @@ async function logout(callApi=true){
 function switchView(view){
   currentView=view;
   document.querySelectorAll('.side-link[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
+  $('#home-panel').classList.toggle('hidden',view!=='home');
   $('#classes-panel').classList.toggle('hidden',view!=='classes');
   $('#roster-panel').classList.toggle('hidden',view!=='roster');
   $('#schedule-panel').classList.toggle('hidden',view!=='schedule');
   $('#exams-panel').classList.toggle('hidden',view!=='exams');
-  $('#profile-panel').classList.toggle('hidden',view!=='profile');
   $('#type-legend').classList.toggle('hidden',view!=='schedule');
+  if(view==='home')loadHome();
   if(view==='classes')loadClasses();
   if(view==='schedule'){loadSchedule()}
   if(view==='exams')loadExams();
-  if(view==='profile')loadProfile();
 }
 
 function formQuery(form,page,pageSize){
@@ -255,18 +255,71 @@ async function loadExams(){
   }catch(e){notify(e.message,true)}
 }
 
-async function loadProfile(){
-  $('#profile-body').innerHTML='<div class="empty">加载中…</div>';
-  try{
-    const d=await request('/teacher/profile');
-    const p=d.profile||{};
-    const labels=[['工号',p.employeeNo],['姓名',p.fullName],['性别',p.gender==='male'?'男':p.gender==='female'?'女':p.gender],['职称',p.jobTitle],['专业职称',p.professionalTitle],['联系电话',p.phone],['在职状态',p.employmentStatus==='active'?'在职':'离职'],['院系编号',p.departmentNo],['院系名称',p.departmentName]];
-    const fields='<div class="profile-grid">'+labels.map(([k,v])=>`<div class="profile-field"><b>${k}</b><span>${esc(v??'—')}</span></div>`).join('')+'</div>';
-    const classes=(d.teachingClasses||[]);
-    const list='<div class="gpa-block"><div class="gpa-head"><h3>承担的教学班</h3><div class="gpa-total">共 <b>'+classes.length+'</b> 个</div></div><div class="table-wrap"><table class="gpa-table"><thead><tr><th>课程</th><th>教学班</th><th>学年 / 学期</th><th>状态</th></tr></thead><tbody>'+classes.map(c=>`<tr><td>${esc(c.courseName)}</td><td>${esc(c.teachingClassNo)}</td><td>${esc(c.academicYear)} / 第 ${esc(c.term)} 学期</td><td>${statusBadge(c.classStatus)}</td></tr>`).join('')+'</tbody></table></div></div>';
-    $('#profile-body').innerHTML='<div class="profile-wrap">'+fields+list+'</div>';
-  }catch(e){notify(e.message,true)}
+function renderMiniCal(examDates){
+  const el=$('#home-cal');if(!el)return;
+  const now=new Date();const y=now.getFullYear(),m=now.getMonth();
+  const monthNames=['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  const first=new Date(y,m,1);let startDow=first.getDay();startDow=startDow===0?6:startDow-1;
+  const daysInMonth=new Date(y,m+1,0).getDate();const prevDays=new Date(y,m,0).getDate();
+  const examSet=new Set();
+  for(const d of(examDates||[])){const dt=new Date(d);if(dt.getFullYear()===y&&dt.getMonth()===m)examSet.add(dt.getDate())}
+  const labels=['一','二','三','四','五','六','日'];
+  let html=`<div class="mini-cal__title">${y} 年 ${monthNames[m]}</div><div class="mini-cal__grid">`;
+  for(const l of labels)html+=`<div class="mini-cal__dow${(l==='六'||l==='日')?' weekend':''}">${l}</div>`;
+  const totalRows=Math.ceil((startDow+daysInMonth)/7);
+  let n=1-startDow;
+  for(let r=0;r<totalRows;r++){
+    for(let c=0;c<7;c++){
+      const d=n;let cls='mini-cal__day',num,realMonth=m;
+      if(d<1){num=prevDays+d;realMonth=m-1;cls+=' other'}
+      else if(d>daysInMonth){num=d-daysInMonth;realMonth=m+1;cls+=' other'}
+      else{num=d}
+      if(realMonth===m&&d===now.getDate())cls+=' today';
+      if(realMonth===m&&examSet.has(num))cls+=' has-exam';
+      html+=`<div class="${cls}">${num}</div>`;
+      n++;
+    }
+  }
+  html+='</div>';el.innerHTML=html;
 }
+function renderHomeProfile(p){
+  const gender=p.gender==='male'?'男':p.gender==='female'?'女':'';
+  $('#home-profile-body').innerHTML=`<div class="profile-brief"><div class="profile-brief__avatar">${esc((p.fullName||'师').charAt(0))}</div><div class="profile-brief__meta"><div class="profile-brief__name">${esc(p.fullName||'—')}</div><div class="profile-brief__sub">教师 · ${esc(p.departmentName||'—')}${p.jobTitle?' · '+esc(p.jobTitle):''}</div><div class="profile-brief__no">工号：${esc(p.employeeNo||'—')}${gender?' · '+gender:''}</div></div></div>`;
+}
+function renderHomeExams(items){
+  const box=$('#home-exams-body');if(!items||!items.length){box.innerHTML='<div class="home-list__empty">暂无监考安排</div>';return}
+  box.innerHTML=items.slice(0,5).map(r=>`<div class="home-list__item"><b>${esc(r.examName)}</b><small>${esc(r.courseName||'')} · ${esc(r.examDate||'')} ${esc(r.startTime||'')}-${esc(r.endTime||'')}</small><small>${esc(r.classroom||'')} · 考生 ${esc(r.candidateCount)}/${esc(r.capacity)}</small></div>`).join('');
+}
+function renderHomeSchedule(items,currentWeek){
+  const box=$('#home-sched-body');
+  const today=new Date();let dow=today.getDay();dow=dow===0?7:dow;
+  const dayNames=['','周一','周二','周三','周四','周五','周六','周日'];
+  $('#home-sched-title').textContent=`今日课表（${dayNames[dow]}）`;
+  const wk=Number(currentWeek)||1;
+  const todays=(items||[]).filter(c=>Number(c.weekday)===dow&&Number(c.startWeek)<=wk&&wk<=Number(c.endWeek)).sort((a,b)=>Number(a.startPeriod)-Number(b.startPeriod));
+  if(!todays.length){box.innerHTML='<div class="home-list__empty">今日无课，享受空闲时光～</div>';return}
+  box.innerHTML=todays.slice(0,5).map(c=>`<div class="home-list__item"><b>${esc(c.courseName)}</b><small>第 ${esc(c.startPeriod)}-${esc(c.endPeriod)} 节 · ${esc(c.startTime||'')}-${esc(c.endTime||'')}</small><small>${esc(c.classroom||'')} · ${esc(c.teachingClassNo||'')}</small></div>`).join('');
+}
+async function loadHome(){
+  renderMiniCal([]);
+  const [pRes,eRes,sRes]=await Promise.allSettled([request('/teacher/profile'),request('/teacher/exams?page=1&pageSize=20'),request('/teacher/schedule?page=1&pageSize=100')]);
+  if(pRes.status==='fulfilled'){homeProfile=pRes.value.profile||{};renderHomeProfile(homeProfile)}
+  else $('#home-profile-body').innerHTML='<span class="muted">个人信息加载失败</span>';
+  const examItems=eRes.status==='fulfilled'?(eRes.value.items||[]):[];
+  if(eRes.status==='fulfilled')renderHomeExams(examItems);else $('#home-exams-body').innerHTML='<div class="home-list__empty">考试加载失败</div>';
+  const sched=sRes.status==='fulfilled'?sRes.value:null;
+  if(sched){renderHomeSchedule(sched.timetable||[],sched.currentWeek);$('#home-term-tag').textContent=`${sched.academicYear} 学年 · 第 ${sched.term} 学期 · 第 ${sched.currentWeek} 周`}
+  renderMiniCal(examItems.map(x=>String(x.examDate)).filter(Boolean));
+}
+function openProfileModal(){
+  const p=homeProfile;if(!p){notify('个人信息尚未加载');return}
+  const labels=[['工号',p.employeeNo],['姓名',p.fullName],['性别',p.gender==='male'?'男':p.gender==='female'?'女':p.gender],['职称',p.jobTitle],['专业职称',p.professionalTitle],['联系电话',p.phone],['在职状态',p.employmentStatus==='active'?'在职':'离职'],['院系编号',p.departmentNo],['院系名称',p.departmentName]];
+  const fields='<div class="profile-grid">'+labels.map(([k,v])=>`<div class="profile-field"><b>${k}</b><span>${esc(v??'—')}</span></div>`).join('')+'</div>';
+  $('#profile-modal-body').innerHTML=fields;
+  $('#profile-modal').classList.remove('hidden');
+}
+function closeProfileModal(){$('#profile-modal').classList.add('hidden')}
+function bindCard(sel,fn){const el=$(sel);if(!el)return;el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})}
 
 $('#class-filters').onsubmit=e=>{e.preventDefault();classesPage=1;loadClasses()};
 $('#exam-filters').onsubmit=e=>{e.preventDefault();examPage=1;loadExams()};
@@ -281,5 +334,11 @@ $('#exam-prev').onclick=()=>{if(examPage>1){examPage--;loadExams()}};
 $('#exam-next').onclick=()=>{examPage++;loadExams()};
 $('#logout').onclick=()=>logout();$('#side-logout').onclick=()=>logout();
 document.querySelectorAll('.side-link[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+bindCard('#home-profile',openProfileModal);
+bindCard('#home-exams',()=>switchView('exams'));
+bindCard('#home-sched',()=>switchView('schedule'));
+$('#profile-modal-close').onclick=closeProfileModal;
+$('#profile-modal').addEventListener('click',e=>{if(e.target.id==='profile-modal')closeProfileModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProfileModal()});
 
-request('/auth/profile').then(p=>{if(p.role!=='teacher'){location.replace('/');return}$('#user').textContent=p.username;const chip=$('#role-chip');chip.classList.remove('hidden','admin','teacher','student');chip.classList.add('teacher');$('#role-name').textContent='教师';$('#logout').classList.remove('hidden');$('#app-view').classList.remove('hidden');loadClasses()}).catch(()=>logout(false));
+request('/auth/profile').then(p=>{if(p.role!=='teacher'){location.replace('/');return}$('#user').textContent=p.username;const chip=$('#role-chip');chip.classList.remove('hidden','admin','teacher','student');chip.classList.add('teacher');$('#role-name').textContent='教师';$('#logout').classList.remove('hidden');$('#app-view').classList.remove('hidden');switchView('home')}).catch(()=>logout(false));
