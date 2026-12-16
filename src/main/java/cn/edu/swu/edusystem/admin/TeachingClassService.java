@@ -21,12 +21,13 @@ public class TeachingClassService {
     /** 必修课类别：由管理员按行政班排课，学生不可自主选退。 */
     private static final Set<String> REQUIRED_CATEGORIES = Set.of("专业必修", "通识必修");
 
-    public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId) {
+    public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId, String keyword) {
         AdminSupport.validatePage(page, size);
         String where = " WHERE 1=1"
                 + (academicYear == null || academicYear.isBlank() ? "" : " AND tc.academic_year=:year")
                 + (semester == null ? "" : " AND tc.term=:term")
-                + (courseId == null ? "" : " AND tc.course_id=:courseId");
+                + (courseId == null ? "" : " AND tc.course_id=:courseId")
+                + (keyword == null || keyword.isBlank() ? "" : " AND (c.course_name LIKE :kw OR tc.teaching_class_no LIKE :kw)");
         String from = " FROM teaching_classes tc JOIN courses c ON c.course_id=tc.course_id"
                 + " LEFT JOIN majors am ON am.major_id=tc.admin_major_id" + where;
         String select = "SELECT tc.teaching_class_id,tc.teaching_class_no,c.course_id,c.course_no,c.course_name,"
@@ -40,7 +41,7 @@ public class TeachingClassService {
                 + from + " ORDER BY tc.academic_year DESC,tc.term,tc.teaching_class_no LIMIT :lim OFFSET :off";
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
         var count = em.createNativeQuery("SELECT COUNT(*)" + from);
-        bindFilters(q, count, academicYear, semester, courseId);
+        bindFilters(q, count, academicYear, semester, courseId, keyword);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Object o : q.getResultList()) {
             Object[] a = (Object[]) o;
@@ -67,7 +68,7 @@ public class TeachingClassService {
         return AdminSupport.paged(items, page, size, ((Number) count.getSingleResult()).longValue());
     }
 
-    private void bindFilters(Object queryObject, Object countObject, String academicYear, Integer semester, Long courseId) {
+    private void bindFilters(Object queryObject, Object countObject, String academicYear, Integer semester, Long courseId, String keyword) {
         var q = (jakarta.persistence.Query) queryObject;
         var count = (jakarta.persistence.Query) countObject;
         if (academicYear != null && !academicYear.isBlank()) {
@@ -81,6 +82,11 @@ public class TeachingClassService {
         if (courseId != null) {
             q.setParameter("courseId", courseId);
             count.setParameter("courseId", courseId);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = "%" + keyword.trim() + "%";
+            q.setParameter("kw", kw);
+            count.setParameter("kw", kw);
         }
     }
 

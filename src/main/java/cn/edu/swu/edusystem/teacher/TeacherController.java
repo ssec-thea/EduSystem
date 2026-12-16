@@ -22,16 +22,16 @@ public class TeacherController {
  public record GradeBody(Double usualScore,Double midtermScore,Double finalScore){}
 
  @GetMapping("/teaching-classes")
- public ApiResponse<?> teachingClasses(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) @Positive Long courseId)
- {return ApiResponse.ok(reads.teachingClasses(userId(a),page,pageSize,academicYear,semester,courseId));}
+ public ApiResponse<?> teachingClasses(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) @Positive Long courseId,@RequestParam(required=false) String keyword)
+ {return ApiResponse.ok(reads.teachingClasses(userId(a),page,pageSize,academicYear,semester,courseId,keyword));}
 
  @GetMapping("/schedule")
- public ApiResponse<?> schedule(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="100") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) @Min(1) @Max(30) Integer week)
- {return ApiResponse.ok(reads.schedule(userId(a),page,pageSize,academicYear,semester,week));}
+ public ApiResponse<?> schedule(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="100") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) @Min(1) @Max(30) Integer week,@RequestParam(required=false) String keyword)
+ {return ApiResponse.ok(reads.schedule(userId(a),page,pageSize,academicYear,semester,week,keyword));}
 
  @GetMapping("/exams")
- public ApiResponse<?> exams(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester)
- {return ApiResponse.ok(reads.exams(userId(a),page,pageSize,academicYear,semester));}
+ public ApiResponse<?> exams(Authentication a,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) String keyword)
+ {return ApiResponse.ok(reads.exams(userId(a),page,pageSize,academicYear,semester,keyword));}
 
  @GetMapping("/teaching-classes/{teachingClassId}/students")
  public ApiResponse<?> students(Authentication a,@PathVariable @Positive Long teachingClassId,@RequestParam(defaultValue="1") @Min(1) int page,@RequestParam(defaultValue="20") @Min(1) @Max(100) int pageSize,@RequestParam(required=false) @Pattern(regexp="\\d{4}-\\d{4}") String academicYear,@RequestParam(required=false) @Min(1) @Max(2) Integer semester,@RequestParam(required=false) @Positive Long courseId)

@@ -46,8 +46,9 @@ public class AdminScheduleController {
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
                                @RequestParam(required = false) @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
-                               @RequestParam(required = false) @Min(1) @Max(2) Integer semester) {
-        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester));
+                               @RequestParam(required = false) @Min(1) @Max(2) Integer semester,
+                               @RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester, keyword));
     }
 
     @GetMapping("/{classScheduleId}")

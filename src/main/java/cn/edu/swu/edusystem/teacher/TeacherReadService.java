@@ -26,11 +26,11 @@ public class TeacherReadService {
  private String currentAcademicYear(){LocalDate s=LocalDate.parse(academicTermStart);int y=s.getYear();int start=s.getMonthValue()>=8?y:y-1;return start+"-"+(start+1);}
  private int currentTermValue(){return LocalDate.parse(academicTermStart).getMonthValue()>=8?1:2;}
 
- public Map<String,Object> teachingClasses(Long userId,int page,int size,String year,Integer term,Long courseId){
+ public Map<String,Object> teachingClasses(Long userId,int page,int size,String year,Integer term,Long courseId,String keyword){
   validatePage(page,size);
   long eid=employeeId(userId);
   String joins=" FROM teaching_classes tc JOIN courses c ON c.course_id=tc.course_id JOIN teaching_assignments ta ON ta.teaching_class_id=tc.teaching_class_id AND ta.employee_id=:eid";
-  String where=" WHERE 1=1"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(courseId==null?"":" AND tc.course_id=:courseId");
+  String where=" WHERE 1=1"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(courseId==null?"":" AND tc.course_id=:courseId")+(keyword==null||keyword.isBlank()?"":" AND (c.course_name LIKE :kw OR tc.teaching_class_no LIKE :kw)");
   String select="SELECT tc.teaching_class_id,tc.teaching_class_no,c.course_no,c.course_name,c.credits,c.total_hours,tc.academic_year,tc.term,tc.max_students,tc.class_status,tc.usual_weight,tc.midterm_weight,tc.final_weight,"
    +"(SELECT COUNT(*) FROM enrollments e WHERE e.teaching_class_id=tc.teaching_class_id),"
    +"(SELECT COUNT(*) FROM exams ex WHERE ex.teaching_class_id=tc.teaching_class_id),"
@@ -40,6 +40,7 @@ public class TeacherReadService {
   if(year!=null){q.setParameter("year",year);count.setParameter("year",year);}
   if(term!=null){q.setParameter("term",term);count.setParameter("term",term);}
   if(courseId!=null){q.setParameter("courseId",courseId);count.setParameter("courseId",courseId);}
+  if(keyword!=null&&!keyword.isBlank()){String kw="%"+keyword.trim()+"%";q.setParameter("kw",kw);count.setParameter("kw",kw);}
   List<Map<String,Object>> items=new ArrayList<>();
   for(Object o:q.getResultList()){
    Object[] a=(Object[])o;Map<String,Object> m=new LinkedHashMap<>();
@@ -52,10 +53,10 @@ public class TeacherReadService {
   return paged(items,page,size,((Number)count.getSingleResult()).longValue());
  }
 
- public Map<String,Object> schedule(Long userId,int page,int size,String year,Integer term,Integer week){
+ public Map<String,Object> schedule(Long userId,int page,int size,String year,Integer term,Integer week,String keyword){
   validatePage(page,size);
   long eid=employeeId(userId);
-  String filter=" WHERE ta.employee_id=:eid"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(week==null?"":" AND cs.start_week<=:week AND cs.end_week>=:week");
+  String filter=" WHERE ta.employee_id=:eid"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(week==null?"":" AND cs.start_week<=:week AND cs.end_week>=:week")+(keyword==null||keyword.isBlank()?"":" AND c.course_name LIKE :kw");
   String joins=" FROM teaching_assignments ta JOIN teaching_classes tc ON tc.teaching_class_id=ta.teaching_class_id JOIN courses c ON c.course_id=tc.course_id JOIN class_schedules cs ON cs.teaching_class_id=tc.teaching_class_id JOIN classrooms r ON r.classroom_id=cs.classroom_id";
   String sql="SELECT cs.class_schedule_id,c.course_name,cs.weekday,cs.start_period,cs.end_period,cs.start_week,cs.end_week,CONCAT(cs.start_week,'-',cs.end_week,'周'),CONCAT(r.building,' ',r.classroom_no),c.course_no,tc.teaching_class_no,c.credits,TIME_FORMAT(cs.start_time,'%H:%i'),TIME_FORMAT(cs.end_time,'%H:%i'),c.course_category"
    +joins+filter+" ORDER BY cs.weekday,cs.start_period,tc.teaching_class_no LIMIT :lim OFFSET :off";
@@ -64,6 +65,7 @@ public class TeacherReadService {
   if(year!=null){q.setParameter("year",year);count.setParameter("year",year);}
   if(term!=null){q.setParameter("term",term);count.setParameter("term",term);}
   if(week!=null){q.setParameter("week",week);count.setParameter("week",week);}
+  if(keyword!=null&&!keyword.isBlank()){String kw="%"+keyword.trim()+"%";q.setParameter("kw",kw);count.setParameter("kw",kw);}
   List<Map<String,Object>> timetable=new ArrayList<>();
   for(Object o:q.getResultList()){
    Object[] a=(Object[])o;Map<String,Object> m=new LinkedHashMap<>();
@@ -82,17 +84,18 @@ public class TeacherReadService {
   return out;
  }
 
- public Map<String,Object> exams(Long userId,int page,int size,String year,Integer term){
+ public Map<String,Object> exams(Long userId,int page,int size,String year,Integer term,String keyword){
   validatePage(page,size);
   long eid=employeeId(userId);
   String joins=" FROM invigilators inv JOIN exam_schedules es ON es.exam_schedule_id=inv.exam_schedule_id JOIN exams ex ON ex.exam_id=es.exam_id JOIN teaching_classes tc ON tc.teaching_class_id=ex.teaching_class_id JOIN courses c ON c.course_id=tc.course_id JOIN classrooms r ON r.classroom_id=es.classroom_id";
-  String where=" WHERE inv.employee_id=:eid"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term");
+  String where=" WHERE inv.employee_id=:eid"+(year==null?"":" AND tc.academic_year=:year")+(term==null?"":" AND tc.term=:term")+(keyword==null||keyword.isBlank()?"":" AND (ex.exam_name LIKE :kw OR c.course_name LIKE :kw)");
   String select="SELECT ex.exam_id,ex.exam_no,ex.exam_name,ex.exam_type,tc.teaching_class_no,c.course_name,tc.academic_year,tc.term,es.exam_schedule_id,es.exam_date,TIME_FORMAT(es.start_time,'%H:%i'),TIME_FORMAT(es.end_time,'%H:%i'),CONCAT(r.building,' ',r.classroom_no),r.capacity,"
    +"(SELECT COUNT(*) FROM exam_candidates ec WHERE ec.exam_schedule_id=es.exam_schedule_id)";
   var q=em.createNativeQuery(select+joins+where+" ORDER BY es.exam_date,es.start_time LIMIT :lim OFFSET :off").setParameter("eid",eid).setParameter("lim",size).setParameter("off",(page-1)*size);
   var count=em.createNativeQuery("SELECT COUNT(*)"+joins+where).setParameter("eid",eid);
   if(year!=null){q.setParameter("year",year);count.setParameter("year",year);}
   if(term!=null){q.setParameter("term",term);count.setParameter("term",term);}
+  if(keyword!=null&&!keyword.isBlank()){String kw="%"+keyword.trim()+"%";q.setParameter("kw",kw);count.setParameter("kw",kw);}
   List<Map<String,Object>> items=new ArrayList<>();
   for(Object o:q.getResultList()){
    Object[] a=(Object[])o;Map<String,Object> m=new LinkedHashMap<>();

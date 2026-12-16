@@ -30,8 +30,9 @@ public class AdminUserController {
     @GetMapping
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
-                               @RequestParam(required = false) String role) {
-        return ApiResponse.ok(svc.users(page, pageSize, role));
+                               @RequestParam(required = false) String role,
+                               @RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(svc.users(page, pageSize, role, keyword));
     }
 
     @PostMapping

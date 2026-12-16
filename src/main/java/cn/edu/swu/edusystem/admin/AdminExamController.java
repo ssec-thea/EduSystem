@@ -42,8 +42,9 @@ public class AdminExamController {
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
                                @RequestParam(required = false) @Pattern(regexp = "\\d{4}-\\d{4}") String academicYear,
                                @RequestParam(required = false) @Min(1) @Max(3) Integer semester,
-                               @RequestParam(required = false) @Positive Long courseId) {
-        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester, courseId));
+                               @RequestParam(required = false) @Positive Long courseId,
+                               @RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(svc.list(page, pageSize, academicYear, semester, courseId, keyword));
     }
 
     @PostMapping

@@ -308,12 +308,14 @@ public class PersonService {
     }
 
     // ---------------- User accounts ----------------
-    public Map<String, Object> users(int page, int size, String role) {
+    public Map<String, Object> users(int page, int size, String role, String keyword) {
         AdminSupport.validatePage(page, size);
         if (role != null && !role.isBlank() && !Set.of("admin", "student", "teacher").contains(role)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "角色筛选无效");
         }
-        String where = " WHERE 1=1" + (role == null || role.isBlank() ? "" : " AND u.role=:r");
+        boolean byName = keyword != null && !keyword.isBlank();
+        String where = " WHERE 1=1" + (role == null || role.isBlank() ? "" : " AND u.role=:r")
+                + (byName ? " AND (u.username LIKE :kw OR s.full_name LIKE :kw OR e.full_name LIKE :kw)" : "");
         String from = " FROM users u LEFT JOIN students s ON s.student_id=u.student_id"
                 + " LEFT JOIN employees e ON e.employee_id=u.employee_id" + where;
         String select = "SELECT u.user_id,u.username,u.role,u.account_status,u.student_id,u.employee_id,"
@@ -323,6 +325,11 @@ public class PersonService {
         var q = em.createNativeQuery(select).setParameter("lim", size).setParameter("off", (page - 1) * size);
         var cq = em.createNativeQuery("SELECT COUNT(*)" + from);
         if (role != null && !role.isBlank()) { q.setParameter("r", role); cq.setParameter("r", role); }
+        if (byName) {
+            String kw = "%" + keyword.trim() + "%";
+            q.setParameter("kw", kw);
+            cq.setParameter("kw", kw);
+        }
         List<Map<String, Object>> items = new ArrayList<>();
         for (Object o : q.getResultList()) {
             Object[] a = (Object[]) o;

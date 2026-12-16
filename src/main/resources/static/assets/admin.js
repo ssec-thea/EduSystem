@@ -61,7 +61,7 @@ const MODULES={
       {name:'majorIds',label:'所属专业（可多选）',type:'multiselect',optionsRef:'majors',hint:'不勾选任何专业表示公共课（不归属任何专业）'},
       {name:'courseStatus',label:'状态',type:'select',options:CSTATUS_OPTS,show:'edit'}
     ]},
-  classrooms:{title:'教室管理',api:'/admin/classrooms',idKey:'classroomId',search:'building',
+  classrooms:{title:'教室管理',api:'/admin/classrooms',idKey:'classroomId',search:'keyword',
     columns:[
       {label:'教室编号',html:r=>esc(r.classroomNo)},
       {label:'教学楼',html:r=>esc(r.building)},
@@ -79,7 +79,7 @@ const MODULES={
     columns:[
       {label:'教学班',html:r=>`<b>${esc(r.teachingClassNo)}</b><small>${esc(r.courseNo)}</small>`},
       {label:'课程',html:r=>esc(r.courseName)},
-      {label:'类型 / 行政班',html:r=>r.required?`${chip('必修','#e7f0ea','#2f6b4f')}<small>${esc(r.adminMajorName||'')} · ${esc(r.adminEnrollmentYear||'')}级 · ${esc(r.adminClassName||'')}</small>`:'<span class="muted">选修（学生自选）</span>'},
+      {label:'类型 / 行政班',html:r=>r.required?`${chip('必修','#e8f0fa','#2d5a8c')}<small>${esc(r.adminMajorName||'')} · ${esc(r.adminEnrollmentYear||'')}级 · ${esc(r.adminClassName||'')}</small>`:'<span class="muted">选修（学生自选）</span>'},
       {label:'学年学期',html:r=>`${esc(r.academicYear)}<small>第 ${esc(r.semester)} 学期</small>`},
       {label:'人数',html:r=>`${esc(r.enrolledCount)} / ${esc(r.capacity)}`},
       {label:'任课教师',html:r=>esc(r.teacherNames||'暂未分配')},
@@ -175,7 +175,7 @@ const MODULES={
       {name:'studentStatus',label:'学籍状态',type:'select',options:STU_OPTS,show:'edit'},
       {name:'accountInfo',label:'关联账号',type:'static',show:'edit'}
     ]},
-  users:{title:'用户账号',api:'/admin/users',idKey:'userId',search:'role',
+  users:{title:'用户账号',api:'/admin/users',idKey:'userId',search:'keyword',
     columns:[
       {label:'用户名',html:r=>esc(r.username)},
       {label:'姓名',html:r=>esc(r.displayName||'—')},
@@ -660,11 +660,6 @@ async function loadReferenceData(){
   ]);
   refs.majors=majors;refs.departments=departments;refs.courses=courses.items||[];refs.teachers=teachers.items||[];
   refs.classrooms=classrooms.items||[];refs.teachingClasses=teachingClasses.items||[];refs.adminClasses=adminClasses||[];
-  document.querySelectorAll('select[data-course-filter]').forEach(filter=>{
-    const selected=filter.value;
-    filter.innerHTML='<option value="">全部课程</option>'+refs.courses.map(c=>`<option value="${c.courseId}">${esc(c.name)}（${esc(c.courseNo)}）</option>`).join('');
-    filter.value=selected;
-  });
 }
 
 /* ---------- init ---------- */

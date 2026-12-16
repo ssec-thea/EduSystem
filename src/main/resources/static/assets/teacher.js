@@ -2,6 +2,7 @@ const $=s=>document.querySelector(s);
 const tokenKey='edusystem.token';
 let token=sessionStorage.getItem(tokenKey);
 let classesPage=1,rosterPage=1,examPage=1,currentView='classes',currentClass=null,editingClass=null;
+let rosterItems=[];
 let scheduleWeek=null,termMeta={academicYear:'2026-2027',term:1,currentWeek:1};
 const PERIOD_TIMES=['08:00-08:45','08:55-09:40','10:00-10:45','10:55-11:40','12:10-12:55','13:05-13:50','14:00-14:45','14:55-15:40','15:50-16:35','16:55-17:40','17:50-18:35','19:20-20:05','20:15-21:00','21:10-21:55'];
 const STATUS_TEXT={pending:'待审核',registration_open:'选课中',in_progress:'进行中',completed:'已结课',cancelled:'已取消'};
@@ -90,7 +91,7 @@ function openRoster(cls){
 async function loadRoster(page){
   if(!currentClass)return;
   rosterPage=page;
-  $('#roster-body').innerHTML='<tr><td colspan="10" class="empty">加载中…</td></tr>';
+  $('#roster-body').innerHTML='<tr><td colspan="9" class="empty">加载中…</td></tr>';
   $('#roster-empty').classList.add('hidden');
   try{
     const d=await request(`/teacher/teaching-classes/${currentClass.teachingClassId}/students?page=${rosterPage}&pageSize=50`);
@@ -104,9 +105,11 @@ async function loadRoster(page){
 function renderRoster(d){
   const body=$('#roster-body');body.innerHTML='';
   const items=d.items||[];
+  rosterItems=items;
   $('#roster-empty').classList.toggle('hidden',items.length>0);
-  for(const r of items){
+  items.forEach((r,idx)=>{
     const tr=document.createElement('tr');
+    tr.dataset.idx=idx;
     tr.innerHTML=`<td>${esc(r.studentNo)}<small>${esc(r.gender==='male'?'男':r.gender==='female'?'女':'')}</small></td>
       <td><b>${esc(r.fullName)}</b></td>
       <td>${esc(r.className||'—')}</td>
@@ -115,24 +118,38 @@ function renderRoster(d){
       <td><input class="score-input" data-score="midterm" type="number" min="0" max="100" step="0.01" value="${esc(num(r.midtermScore))}"></td>
       <td><input class="score-input" data-score="final" type="number" min="0" max="100" step="0.01" value="${esc(num(r.finalScore))}"></td>
       <td class="total-cell">${r.totalScore==null?'—':esc(num(r.totalScore))}</td>
-      <td class="point-cell">${r.gradePoint==null?'—':esc(num(r.gradePoint))}</td>
-      <td><button class="mini">保存</button></td>`;
+      <td class="point-cell">${r.gradePoint==null?'—':esc(num(r.gradePoint))}</td>`;
     body.append(tr);
-    tr.querySelector('button').onclick=e=>saveGrade(e.currentTarget,r,tr);
-  }
+  });
 }
-async function saveGrade(btn,row,tr){
-  const val=k=>{const v=tr.querySelector(`[data-score="${k}"]`).value.trim();return v===''?null:Number(v)};
-  const payload={usualScore:val('usual'),midtermScore:val('midterm'),finalScore:val('final')};
-  for(const[k,v]of Object.entries(payload))if(v!=null&&(Number.isNaN(v)||v<0||v>100)){notify('成绩必须在 0–100 之间',true);return}
-  btn.disabled=true;
-  try{
-    const d=await request(`/teacher/grades/${row.enrollmentId}`,{method:'PUT',body:JSON.stringify(payload)});
-    tr.querySelector('.total-cell').textContent=d.totalScore==null?'—':num(d.totalScore);
-    tr.querySelector('.point-cell').textContent=d.gradePoint==null?'—':num(d.gradePoint);
-    notify(`已保存 ${row.fullName} 的成绩`);
-  }catch(e){notify(e.message,true)}
+$('#save-grades').onclick=saveAllGrades;
+async function saveAllGrades(){
+  const rows=[...$('#roster-body').querySelectorAll('tr[data-idx]')];
+  if(!rows.length)return;
+  const tasks=[];
+  for(const tr of rows){
+    const row=rosterItems[Number(tr.dataset.idx)];
+    const val=k=>{const v=tr.querySelector(`[data-score="${k}"]`).value.trim();return v===''?null:Number(v)};
+    const payload={usualScore:val('usual'),midtermScore:val('midterm'),finalScore:val('final')};
+    for(const[k,v]of Object.entries(payload))if(v!=null&&(Number.isNaN(v)||v<0||v>100)){notify(`${row.fullName} 的成绩必须在 0–100 之间`,true);return}
+    const unchanged=['usual','midterm','final'].every(k=>String(num(row[`${k}Score`]))===tr.querySelector(`[data-score="${k}"]`).value.trim());
+    if(!unchanged)tasks.push({tr,row,payload});
+  }
+  if(!tasks.length){notify('没有需要保存的修改');return}
+  const btn=$('#save-grades');btn.disabled=true;
+  let ok=0;const failed=[];
+  for(const t of tasks){
+    try{
+      const d=await request(`/teacher/grades/${t.row.enrollmentId}`,{method:'PUT',body:JSON.stringify(t.payload)});
+      t.tr.querySelector('.total-cell').textContent=d.totalScore==null?'—':num(d.totalScore);
+      t.tr.querySelector('.point-cell').textContent=d.gradePoint==null?'—':num(d.gradePoint);
+      Object.assign(t.row,t.payload);
+      ok++;
+    }catch(e){failed.push(`${t.row.fullName}：${e.message}`)}
+  }
   btn.disabled=false;
+  if(failed.length)notify(`已保存 ${ok} 人，${failed.length} 人失败：${failed.join('；')}`,true);
+  else notify(`已保存 ${ok} 名学生的成绩`);
 }
 
 function openWeights(cls){
@@ -161,11 +178,12 @@ $('#weights-form').onsubmit=async e=>{
 };
 
 async function loadSchedule(week){
-  const form=$('#schedule-filters');
-  if(week!=null){scheduleWeek=week;form.week.value=String(week)}
+  if(week!=null)scheduleWeek=week;
   const q=new URLSearchParams({page:'1',pageSize:'100'});
-  for(const[k,v]of new FormData(form))if(String(v).trim())q.set(k,String(v).trim());
-  if(!q.get('week')){const w=scheduleWeek||termMeta.currentWeek;if(w){q.set('week',String(w));form.week.value=String(w)}}
+  const kw=$('#schedule-keyword').value.trim();
+  if(kw)q.set('keyword',kw);
+  const w=scheduleWeek||termMeta.currentWeek;
+  if(w)q.set('week',String(w));
   $('#schedule-body').innerHTML='<tr><td colspan="8" class="empty">加载中…</td></tr>';
   $('#schedule-empty').classList.add('hidden');
   try{

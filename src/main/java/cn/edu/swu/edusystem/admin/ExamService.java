@@ -48,18 +48,20 @@ public class ExamService {
             + " LEFT JOIN course_exam_sessions s ON s.course_id=tc.course_id"
             + " AND s.academic_year=tc.academic_year AND s.term=tc.term AND s.exam_type=e.exam_type";
 
-    public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId) {
+    public Map<String, Object> list(int page, int size, String academicYear, Integer semester, Long courseId, String keyword) {
         AdminSupport.validatePage(page, size);
         String where = " WHERE 1=1"
                 + (academicYear == null || academicYear.isBlank() ? "" : " AND tc.academic_year=:year")
                 + (semester == null ? "" : " AND tc.term=:term")
-                + (courseId == null ? "" : " AND tc.course_id=:courseId");
+                + (courseId == null ? "" : " AND tc.course_id=:courseId")
+                + (keyword == null || keyword.isBlank() ? "" : " AND (e.exam_name LIKE :kw OR c.course_name LIKE :kw)");
         var q = em.createNativeQuery(SELECT + where
                         + " ORDER BY tc.academic_year DESC,tc.term,c.course_no,e.exam_type,tc.teaching_class_no"
                         + " LIMIT :lim OFFSET :off")
                 .setParameter("lim", size).setParameter("off", (page - 1) * size);
         var count = em.createNativeQuery("SELECT COUNT(*) FROM exams e"
-                + " JOIN teaching_classes tc ON tc.teaching_class_id=e.teaching_class_id" + where);
+                + " JOIN teaching_classes tc ON tc.teaching_class_id=e.teaching_class_id"
+                + " JOIN courses c ON c.course_id=tc.course_id" + where);
         if (academicYear != null && !academicYear.isBlank()) {
             q.setParameter("year", academicYear);
             count.setParameter("year", academicYear);
@@ -71,6 +73,11 @@ public class ExamService {
         if (courseId != null) {
             q.setParameter("courseId", courseId);
             count.setParameter("courseId", courseId);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = "%" + keyword.trim() + "%";
+            q.setParameter("kw", kw);
+            count.setParameter("kw", kw);
         }
         return AdminSupport.paged(mapRows(q.getResultList()), page, size,
                 ((Number) count.getSingleResult()).longValue());

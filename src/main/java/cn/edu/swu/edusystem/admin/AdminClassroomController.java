@@ -25,8 +25,9 @@ public class AdminClassroomController {
     @GetMapping
     public ApiResponse<?> list(@RequestParam(defaultValue = "1") @Min(1) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
-                               @RequestParam(required = false) String building) {
-        return ApiResponse.ok(svc.list(page, pageSize, building));
+                               @RequestParam(required = false) String building,
+                               @RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(svc.list(page, pageSize, building, keyword));
     }
 
     @PostMapping

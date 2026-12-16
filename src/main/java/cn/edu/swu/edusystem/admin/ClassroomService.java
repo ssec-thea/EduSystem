@@ -17,9 +17,11 @@ public class ClassroomService {
     @PersistenceContext private EntityManager em;
     private static final Set<String> STATUS = Set.of("available", "inactive");
 
-    public Map<String, Object> list(int page, int size, String building) {
+    public Map<String, Object> list(int page, int size, String building, String keyword) {
         AdminSupport.validatePage(page, size);
-        String where = " WHERE 1=1" + (building == null || building.isBlank() ? "" : " AND building=:b");
+        boolean byName = keyword != null && !keyword.isBlank();
+        String where = " WHERE 1=1" + (building == null || building.isBlank() ? "" : " AND building=:b")
+                + (byName ? " AND (building LIKE :kw OR classroom_no LIKE :kw)" : "");
         String from = " FROM classrooms" + where;
         String select = "SELECT classroom_id,classroom_no,building,capacity,classroom_status,"
                 + "DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s')" + from
@@ -29,6 +31,11 @@ public class ClassroomService {
         if (building != null && !building.isBlank()) {
             q.setParameter("b", building.trim());
             cq.setParameter("b", building.trim());
+        }
+        if (byName) {
+            String kw = "%" + keyword.trim() + "%";
+            q.setParameter("kw", kw);
+            cq.setParameter("kw", kw);
         }
         List<Map<String, Object>> items = new ArrayList<>();
         for (Object o : q.getResultList()) {
